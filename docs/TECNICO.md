@@ -38,10 +38,11 @@ services/cv-worker/
     preprocess.py                  Decide qué tramos de una transmisión son toma general
     calibration/homography.py      Píxeles ↔ metros, con 4 esquinas o con puntos sobre las líneas
     calibration/camera.py          Sigue una cámara que panea y hace zoom
+    calibration/refine.py          Corrige de una vez la desviación acumulada de toda la toma
     calibration/projector.py       Homografía de cada frame, con cámara fija o móvil
     ui.py                          Lupa de las ventanas de marcado
     detectors/yolo.py              YOLO26 en FP16
-    tracking/tracker.py            ByteTrack y punto de apoyo del jugador
+    tracking/tracker.py            Mismo número por jugador, siguiéndolo en metros
     tracking/teams.py              Equipo según el color de la camiseta
     events/state_machine.py        Pases, turnovers y goles
     tactical/context.py            Jugada → JSON compacto para el LLM
@@ -65,7 +66,7 @@ data/                              Videos, dataset y resultados (fuera de git)
 |---|---|---|
 | PyTorch (CUDA 12.8) | Motor de redes neuronales | Ejecuta los modelos en la GPU. Se instala del índice `cu128`; el de PyPI no trae CUDA en Windows |
 | Ultralytics YOLO26 | Detector de objetos | Encuentra personas y disco en cada frame, en FP16 para caber en 6 GB |
-| supervision (ByteTrack) | Seguimiento multiobjeto | Mantiene el mismo id por jugador entre frames |
+| SciPy | Optimización numérica | Ajuste global de la cámara y emparejamiento de jugadores entre frames |
 | OpenCV | Visión clásica | Lee video, calcula la homografía, convierte a HSV y abre la ventana de calibración |
 | scikit-learn (KMeans) | Agrupamiento | Separa los colores de camiseta en dos equipos |
 | LightGBM | Árboles con gradient boosting | Modelo EPV en CPU. La interfaz existe, falta entrenarlo |
@@ -143,13 +144,23 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 |---|---|---|
 | 1. Leer | `iter_batches` | Lotes de `BATCH_SIZE` frames |
 | 2. Detectar | `YoloDetector` | YOLO26s a `INFER_WIDTH` px, FP16, confianza mínima 0,25 |
-| 3. Seguir | `PlayerTracker` | ByteTrack solo con personas |
-| 4. Equipos | `TeamClassifier` | Color HSV medio del torso sin pasto; KMeans de 2 grupos ajustado tras 60 frames. Antes de eso, el equipo es `?` |
-| 5. Proyectar | `FieldProjector`, `project_points` | Centro inferior de la caja → metros. Si el frame no se pudo ubicar, se guarda sin posiciones |
+| 3. Ubicar | `FieldProjector`, `people_in_field` | Centro inferior de la caja → metros. Solo siguen quienes pisan la cancha. Si el frame no se pudo ubicar, se guarda sin posiciones |
+| 4. Equipos | `fit_teams`, `TeamClassifier` | Color HSV medio del torso sin pasto. Los dos colores se aprenden antes de empezar, con 60 frames repartidos por el video |
+| 5. Seguir | `PlayerTracker` | En metros: empareja por distancia, velocidad y color de equipo. Se reinicia en cada corte |
 | 6. Eventos | `PossessionStateMachine` | Ver abajo |
 | 7. Guardar | `copy_tracking_frames` | `COPY` cada `FLUSH_EVERY_FRAMES` frames |
 
 **Coordenadas.** Cancha de 100 × 37 m con endzones de 18 m. `x = 0` es la línea de fondo izquierda y `y = 0` la banda superior de la imagen.
+
+**Seguimiento de jugadores.** En la imagen, un paneo mueve a todos a la vez; en metros, cada persona solo se mueve lo que corre. Se rechaza pasar un número a alguien con el color del rival, porque los intercambios ocurrían cuando dos jugadores se marcaban de cerca y uno tapaba al otro. Comparado con ByteTrack en un minuto de cada partido:
+
+| | British Columbia vs. Vermont | Estados Unidos vs. Colombia |
+|---|---|---|
+| Números distintos en la cancha | 134 → 47 | 276 → 68 |
+| Tiempo con el equipo equivocado | 10 % → 4 % | 10 % → 3 % |
+| Jugadores por frame (mediana) | 14 | 13 |
+
+Los parámetros se ajustaron con esos mismos dos minutos, así que en otros partidos puede ir algo peor. Los intercambios entre compañeros de equipo no están medidos.
 
 ### Calibración
 
@@ -327,13 +338,14 @@ uv run pytest
 npm run build --prefix apps/web
 ```
 
-Las pruebas cubren homografía, seguimiento de cámara, filtro de tomas, seguimiento de jugadores, máquina de eventos y validaciones de la API. El pipeline completo y el dashboard se comprobaron a mano con 62 s de un partido real, no con pruebas automáticas.
+Las pruebas cubren homografía, seguimiento de cámara, filtro de tomas, seguimiento de jugadores, equipos, máquina de eventos y validaciones de la API. El pipeline completo y el dashboard se comprobaron a mano con 62 s de un partido real, no con pruebas automáticas.
 
 ## Límites conocidos
 
 - **Cámara móvil.** El seguimiento supone una cámara que gira sin desplazarse. No sirve con drones ni con cámaras que se mueven por la banda: esas tomas quedan en mapas aparte, sin calibrar.
 - **Medidas de la cancha.** Todas se tratan como de 100 × 37 m. Las de la UFA son más grandes, así que en esos partidos las distancias salen cortas.
-- **Cortes.** Los videos limpios unen tramos separados. El seguimiento y la posesión no se reinician en cada corte.
+- **Números de jugador.** Quien sale de la imagen más de 6 s, o reaparece tras un corte, recibe un número nuevo. Reconocerlo exige leer el dorsal.
+- **Árbitros.** Los que están dentro de la cancha se cuentan como jugadores.
 - **Disco.** Los pesos actuales son los genéricos de COCO, que rara vez ven el disco. Entrenar los propios es la fase 06.
 - **Cambio de lado.** La dirección de ataque no cambia después de cada gol.
 - **Partidos largos.** El dashboard descarga todos los frames al abrir un partido.

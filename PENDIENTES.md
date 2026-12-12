@@ -13,7 +13,7 @@ Registro de avance por fases. El número de cada fase encabeza sus commits: `06 
 | [05](#05--documentación) | Documentación | ✅ Hecho |
 | [06](#06--detector-propio) | Detector propio de jugadores y disco | 🔨 En curso |
 | [07](#07--cámara-móvil) | Calibración con cámara móvil | 🔨 En curso |
-| [08](#08--primer-partido-real-completo) | Primer partido real completo | ⏳ Por hacer |
+| [08](#08--primer-partido-real-completo) | Primer partido real completo | 🔨 En curso |
 | [09](#09--eventos-completos) | Eventos completos | ⏳ Por hacer |
 | [10](#10--pose-y-tipo-de-lanzamiento) | Pose y tipo de lanzamiento | ⏳ Por hacer |
 | [11](#11--probabilidad-de-gol-epv) | Probabilidad de gol (EPV) | ⏳ Por hacer |
@@ -80,17 +80,19 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [ ] Vista promediada en la herramienta de calibración, para ver líneas que casi no se distinguen
 - [ ] Usar las medidas reales de la cancha en los partidos de la UFA
 
-## ⏳ Por hacer
-
 ### 08 · Primer partido real completo
 
 - [ ] Procesar un partido de principio a fin y verlo en el dashboard
-- [ ] Reiniciar seguimiento y posesión en cada corte
-- [ ] Excluir público, banca y árbitros
-- [ ] Mantener el mismo número por jugador: en 62 s reales hubo 134 números distintos dentro de la cancha
 - [x] Probar 62 s reales de punta a punta, hasta el dashboard
+- [x] Reiniciar seguimiento y posesión en cada corte
+- [x] Excluir público y banca
+- [x] Seguir a los jugadores en metros: de 134 a 47 números distintos en 62 s
+- [ ] Excluir árbitros que están dentro de la cancha
+- [ ] Reconocer a quien sale de la imagen y vuelve, por ejemplo leyendo el dorsal
 - [ ] Guardar los nombres de los equipos y quién tiene el disco
 - [ ] Cargar los frames por partes en partidos largos
+
+## ⏳ Por hacer
 
 ### 09 · Eventos completos
 

@@ -36,9 +36,9 @@ Corre **en tu computador**, con una GPU de 6 GB. Solo el asesor táctico usa la 
 ```mermaid
 flowchart LR
     V([🎥 Video]) --> D[Detectar<br/>YOLO26]
-    D --> T[Seguir<br/>ByteTrack]
-    T --> H[Ubicar en metros<br/>Homografía]
-    H --> E[Reconocer eventos<br/>pase · turnover · gol]
+    D --> H[Ubicar en metros<br/>Homografía]
+    H --> T[Seguir a cada jugador<br/>posición · velocidad · color]
+    T --> E[Reconocer eventos<br/>pase · turnover · gol]
     E --> DB[(PostgreSQL)]
     DB --> W[📊 Dashboard]
     DB -. bajo demanda .-> L[🧠 Asesor<br/>Groq]
@@ -75,8 +75,8 @@ En este ejemplo de la demo, un *hammer* forzado cerca de la zona de gol termina 
 
 | Capa | Herramientas |
 |---|---|
-| **Visión** | PyTorch · YOLO26 · ByteTrack · OpenCV |
-| **Análisis** | scikit-learn · LightGBM |
+| **Visión** | PyTorch · YOLO26 · OpenCV |
+| **Análisis** | SciPy · scikit-learn · LightGBM |
 | **Backend** | FastAPI · PostgreSQL · psycopg |
 | **Dashboard** | React 19 · TypeScript · Vite · Tailwind CSS · Canvas |
 | **Asesor** | Groq `gpt-oss-120b`, con Gemini de respaldo |

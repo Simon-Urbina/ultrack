@@ -3,7 +3,7 @@
 Archivos junto al video:
   <video>.homography.json   cámara fija: una sola matriz (calibrate.py)
   <video>.camara.npz        cámara móvil: mapa y matriz de cada frame (seguir_camara.py)
-  <video>.campo.json        cámara móvil: marcas y matriz de cada mapa a metros (calibrar_movil.py)
+  <video>.campo.json        cámara móvil: marcas sobre las líneas de la cancha (calibrar_movil.py)
 """
 from __future__ import annotations
 
@@ -12,7 +12,27 @@ from pathlib import Path
 
 import numpy as np
 
-from ultimate_cv.calibration.homography import from_json
+from ultimate_cv.calibration.homography import fit_landmarks, from_json
+
+
+def load_marks(path: Path, map_ids: np.ndarray) -> dict[int, list[dict]]:
+    """Marcas de cada mapa. Se agrupan por el mapa actual de su frame: si se repite el seguimiento, siguen valiendo."""
+    out: dict[int, list[dict]] = {}
+    for entry in json.loads(path.read_text())["mapas"].values():
+        for m in entry["marcas"]:
+            if m["frame"] < len(map_ids) and map_ids[m["frame"]] >= 0:
+                out.setdefault(int(map_ids[m["frame"]]), []).append(m)
+    return out
+
+
+def fit_field(marks: list[dict], to_map: np.ndarray) -> np.ndarray | None:
+    """Matriz mapa -> metros, o None si faltan marcas."""
+    if not marks:
+        return None
+    try:
+        return fit_landmarks(np.array([to_map[m["frame"]] @ [*m["px"], 1.0] for m in marks]), [m["m"] for m in marks])
+    except ValueError:
+        return None
 
 
 class FieldProjector:
@@ -26,8 +46,9 @@ class FieldProjector:
         fixed, camera, field = (video.with_suffix(s) for s in (".homography.json", ".camara.npz", ".campo.json"))
         if camera.exists() and field.exists():
             data = np.load(camera)
-            fields = {int(k): np.array(v["h"]) for k, v in json.loads(field.read_text())["mapas"].items() if v["h"]}
-            return cls(map_ids=data["map_ids"], to_map=data["to_map"], fields=fields)
+            map_ids, to_map = data["map_ids"], data["to_map"]
+            fits = {k: fit_field(v, to_map) for k, v in load_marks(field, map_ids).items()}
+            return cls(map_ids=map_ids, to_map=to_map, fields={k: h for k, h in fits.items() if h is not None})
         if fixed.exists():
             return cls(fixed=from_json(fixed.read_text()))
         raise FileNotFoundError(f"Falta calibrar {video.name}: usa calibrate.py (cámara fija) "

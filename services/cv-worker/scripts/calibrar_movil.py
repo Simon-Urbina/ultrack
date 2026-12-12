@@ -20,7 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ultimate_cv.calibration.homography import fit_landmarks
+from ultimate_cv.calibration.projector import fit_field, load_marks
 from ultimate_cv.config import ENDZONE_DEPTH_M, FIELD_LENGTH_M, FIELD_WIDTH_M
 from ultimate_cv.ui import LENS, VOLT, lens
 
@@ -33,11 +33,9 @@ X_LINES = {"1": ("fondo izq", 0.0), "2": ("gol izq", ENDZONE_DEPTH_M), "3": ("mi
 Y_LINES = {"l": ("banda lejana", 0.0), "c": ("banda cercana", FIELD_WIDTH_M)}
 
 
-def fit(marks: list[dict], to_map: np.ndarray) -> np.ndarray | None:
-    try:
-        return fit_landmarks(np.array([to_map[m["frame"]] @ [*m["px"], 1.0] for m in marks]), [m["m"] for m in marks])
-    except (ValueError, IndexError):
-        return None
+def entry_for(marks: list[dict], to_map: np.ndarray) -> dict:
+    h = fit_field(marks, to_map)
+    return {"marcas": marks, "h": None if h is None else h.tolist()}
 
 
 def draw_field(view: np.ndarray, to_field: np.ndarray, scale: float) -> None:
@@ -65,7 +63,7 @@ def main() -> None:
         raise SystemExit("Falta el seguimiento de cámara: ejecuta antes seguir_camara.py")
     data = np.load(camera)
     map_ids, to_map = data["map_ids"], data["to_map"]
-    maps: dict[str, dict] = json.loads(out.read_text())["mapas"] if out.exists() else {}
+    maps = {str(k): entry_for(v, to_map) for k, v in load_marks(out, map_ids).items()} if out.exists() else {}
 
     cap = cv2.VideoCapture(str(video))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
@@ -137,8 +135,7 @@ def main() -> None:
                 print(f"Calibrado el {np.mean(np.isin(map_ids, ready)):.0%} del video. Guardado en {out.name}")
                 return
             if changed:
-                h = fit(entry["marcas"], to_map)
-                maps[mid] = {"marcas": entry["marcas"], "h": None if h is None else h.tolist()}
+                maps[mid] = entry_for(entry["marcas"], to_map)
                 tmp = out.with_suffix(".tmp")
                 tmp.write_text(json.dumps({"mapas": maps}, indent=1))
                 tmp.replace(out)

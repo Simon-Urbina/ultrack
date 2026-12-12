@@ -13,7 +13,9 @@ def test_moving_camera_uses_each_frame_and_skips_unknown_maps(tmp_path):
 
     shift = np.array([[1.0, 0, 5], [0, 1, 0], [0, 0, 1]])
     np.savez(tmp_path / "v.camara.npz", map_ids=[0, 0, 1, -1], to_map=[np.eye(3), shift, np.eye(3), np.full((3, 3), np.nan)])
-    field = {"mapas": {"0": {"marcas": [], "h": (np.diag([0.1, 0.1, 1])).tolist()}, "1": {"marcas": [], "h": None}}}
+    corners = [{"frame": 0, "px": [x * 10, y * 10], "m": [x, y]} for x in (0, 100) for y in (0, 37)]
+    # la matriz guardada es de un seguimiento anterior: no debe usarse
+    field = {"mapas": {"7": {"marcas": corners, "h": np.eye(3).tolist()}, "1": {"marcas": [], "h": None}}}
     (tmp_path / "v.campo.json").write_text(json.dumps(field))
 
     p = FieldProjector.load(video)

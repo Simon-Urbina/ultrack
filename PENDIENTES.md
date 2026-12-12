@@ -2,7 +2,7 @@
 
 Registro de avance por fases. El número de cada fase encabeza sus commits: `06 - Descripción`.
 
-**Ahora:** fase 06, entrenar un detector que encuentre el disco de forma confiable.
+**Ahora:** fase 07, calibración con cámara móvil. La fase 06 está en pausa: falta marcar el disco en 500 frames.
 
 | Fase | Tema | Estado |
 |---|---|---|
@@ -12,7 +12,7 @@ Registro de avance por fases. El número de cada fase encabeza sus commits: `06 
 | [04](#04--dataset-de-partidos) | Dataset de partidos | ✅ Hecho |
 | [05](#05--documentación) | Documentación | ✅ Hecho |
 | [06](#06--detector-propio) | Detector propio de jugadores y disco | 🔨 En curso |
-| [07](#07--cámara-móvil) | Calibración con cámara móvil | ⏳ Por hacer |
+| [07](#07--cámara-móvil) | Calibración con cámara móvil | 🔨 En curso |
 | [08](#08--primer-partido-real-completo) | Primer partido real completo | ⏳ Por hacer |
 | [09](#09--eventos-completos) | Eventos completos | ⏳ Por hacer |
 | [10](#10--pose-y-tipo-de-lanzamiento) | Pose y tipo de lanzamiento | ⏳ Por hacer |
@@ -64,23 +64,28 @@ El modelo genérico ve bien a las personas, pero no distingue jugadores de públ
 - [ ] Usarla para etiquetar el resto, corregir los fallos y reentrenar
 - [ ] Medir la versión final en los 3 partidos de prueba
 
-## ⏳ Por hacer
-
 ### 07 · Cámara móvil
 
 En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha entera. Una sola calibración por video no sirve.
 
-- [ ] Detectar los cortes entre tomas
-- [ ] Seguir el movimiento de cámara y actualizar la homografía en cada frame
-- [ ] Corregir la deriva con las líneas de la cancha
-- [ ] Guardar la homografía por frame y usarla en el dashboard
-- [ ] Medir el error en metros
+- [x] Detectar los cortes entre tomas
+- [x] Seguir el movimiento de cámara y actualizar la homografía en cada frame
+- [x] Corregir la deriva comparando con cuadros clave
+- [x] Herramienta para ubicar la cancha marcando puntos sobre sus líneas
+- [x] Guardar la homografía por frame y usarla en el dashboard
+- [x] Medir el error en metros: hasta 0,78 m en marcas no usadas para calibrar, en un partido
+- [ ] Repetir la medición en otros partidos, con pasto seco y con otra cámara
+- [ ] Usar las medidas reales de la cancha en los partidos de la UFA
+
+## ⏳ Por hacer
 
 ### 08 · Primer partido real completo
 
 - [ ] Procesar un partido de principio a fin y verlo en el dashboard
 - [ ] Reiniciar seguimiento y posesión en cada corte
 - [ ] Excluir público, banca y árbitros
+- [ ] Mantener el mismo número por jugador: en 62 s reales hubo 134 números distintos dentro de la cancha
+- [x] Probar 62 s reales de punta a punta, hasta el dashboard
 - [ ] Guardar los nombres de los equipos y quién tiene el disco
 - [ ] Cargar los frames por partes en partidos largos
 

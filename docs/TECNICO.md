@@ -36,7 +36,10 @@ services/cv-worker/
     config.py                      Lee .env; medidas de la cancha
     pipeline.py                    Video → detección → tracking → eventos → base de datos
     preprocess.py                  Decide qué tramos de una transmisión son toma general
-    calibration/homography.py      Píxeles ↔ metros
+    calibration/homography.py      Píxeles ↔ metros, con 4 esquinas o con puntos sobre las líneas
+    calibration/camera.py          Sigue una cámara que panea y hace zoom
+    calibration/projector.py       Homografía de cada frame, con cámara fija o móvil
+    ui.py                          Lupa de las ventanas de marcado
     detectors/yolo.py              YOLO26 en FP16
     tracking/tracker.py            ByteTrack y punto de apoyo del jugador
     tracking/teams.py              Equipo según el color de la camiseta
@@ -113,8 +116,10 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 
 ```json
 [{"frame_idx": 0, "timestamp_sec": "0.000", "disc_x": "40.10", "disc_y": "18.00",
-  "players": [{"id": 3, "team": "A", "x": 40.5, "y": 18.2}]}]
+  "players": [{"id": 3, "team": "A", "x": 40.5, "y": 18.2}], "homography": null}]
 ```
+
+`homography` trae la matriz de ese frame cuando la cámara se mueve. Con cámara fija es `null` y vale la del partido.
 
 **Procesar un video.** Responde `202` de inmediato. El avance se consulta en `status` del partido.
 
@@ -124,7 +129,7 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 
 | Código | Cuándo |
 |---|---|
-| 400 | El video no existe o le falta `<video>.homography.json` |
+| 400 | El video no existe o no está calibrado |
 | 404 | Partido, evento o archivo de video inexistente |
 | 409 | Ya hay un video en la GPU (solo se procesa uno a la vez) |
 | 422 | Cuerpo o parámetros con formato inválido |
@@ -132,7 +137,7 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 
 ## Pipeline de visión
 
-`pipeline.process_video(video, título, homografía)` trabaja por streaming: nunca carga el video completo en memoria.
+`pipeline.process_video(video, título, proyector)` trabaja por streaming: nunca carga el video completo en memoria.
 
 | Paso | Módulo | Detalle |
 |---|---|---|
@@ -140,13 +145,36 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 | 2. Detectar | `YoloDetector` | YOLO26s a `INFER_WIDTH` px, FP16, confianza mínima 0,25 |
 | 3. Seguir | `PlayerTracker` | ByteTrack solo con personas |
 | 4. Equipos | `TeamClassifier` | Color HSV medio del torso sin pasto; KMeans de 2 grupos ajustado tras 60 frames. Antes de eso, el equipo es `?` |
-| 5. Proyectar | `project_points` | Centro inferior de la caja → metros |
+| 5. Proyectar | `FieldProjector`, `project_points` | Centro inferior de la caja → metros. Si el frame no se pudo ubicar, se guarda sin posiciones |
 | 6. Eventos | `PossessionStateMachine` | Ver abajo |
 | 7. Guardar | `copy_tracking_frames` | `COPY` cada `FLUSH_EVERY_FRAMES` frames |
 
-**Coordenadas.** Cancha de 100 × 37 m con endzones de 18 m. `x = 0` es la línea de fondo izquierda y `y = 0` la banda superior de la imagen. La homografía sale de las 4 esquinas exteriores: superior izquierda, superior derecha, inferior derecha, inferior izquierda.
+**Coordenadas.** Cancha de 100 × 37 m con endzones de 18 m. `x = 0` es la línea de fondo izquierda y `y = 0` la banda superior de la imagen.
 
-**Reglas de eventos.** Un jugador tiene el disco si es el más cercano, a 1,5 m o menos, durante 3 frames seguidos. Cuando cambia el poseedor:
+### Calibración
+
+| Cámara | Pasos | Archivos junto al video |
+|---|---|---|
+| Fija | `calibrate.py`: marcar las 4 esquinas exteriores | `<video>.homography.json` |
+| Móvil | `seguir_camara.py` y luego `calibrar_movil.py` | `<video>.camara.npz`, `<video>.campo.json` |
+
+Si están los dos archivos de cámara móvil, tienen prioridad.
+
+```mermaid
+flowchart LR
+    F["Frame<br/>(píxeles)"] -->|"matriz de cada frame<br/>seguir_camara.py"| M["Mapa<br/>(panorama de la cámara)"]
+    M -->|"una matriz por mapa<br/>calibrar_movil.py"| C["Cancha<br/>(metros)"]
+```
+
+**Seguimiento.** Una cámara que gira y hace zoom desde un punto fijo relaciona dos frames con una homografía. Entre frames vecinos se usa flujo óptico; cada 30 frames se compara con cuadros clave (SIFT) para corregir la deriva. Un corte se detecta cuando los puntos dejan de seguir un movimiento común. La nueva toma se busca entre los cuadros clave y, si no aparece en 15 frames, abre un mapa nuevo. El marcador y los logos se enmascaran porque están quietos en pantalla y harían pasar una toma por otra.
+
+**Marcas.** Un cruce de dos líneas aporta dos coordenadas y un punto sobre una línea aporta una. Hacen falta 8 en total, repartidas en varias líneas y en frames distintos del mismo mapa.
+
+**Precisión medida.** En los primeros 3 minutos de British Columbia vs. Vermont, con 8 marcas, el error en las marcas que no se usaron fue de hasta 0,66 m. Al repetirlo sobre un tramo de 62 s llegó a 0,78 m. Es un solo partido, con líneas muy visibles, así que conviene contar con errores cercanos a 1 m.
+
+### Eventos
+
+Un jugador tiene el disco si es el más cercano, a 1,5 m o menos, durante 3 frames seguidos. Cuando cambia el poseedor:
 
 - mismo equipo → `pass`; si recibe en la endzone que ataca → `goal`
 - equipo contrario → `turnover`
@@ -177,6 +205,7 @@ erDiagram
         numeric disc_x
         numeric disc_y
         jsonb players
+        jsonb homography
     }
     game_events {
         int id PK
@@ -261,6 +290,8 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `preparar_dataset.py [--por-partido 160]` | Extrae frames de los partidos de entrenamiento y preetiqueta a las personas. Reanudable |
 | `marcar_disco.py [--meta 500]` | Ventana para marcar el disco con un clic. Guarda en cada paso |
 | `calibrate.py video.mp4 [--frame N]` | Marca las 4 esquinas y guarda `<video>.homography.json` |
+| `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
+| `calibrar_movil.py video.mp4` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
 | `process_video.py video.mp4 --title "..."` | Pipeline completo hacia PostgreSQL |
 
@@ -292,11 +323,12 @@ uv run pytest
 npm run build --prefix apps/web
 ```
 
-Las pruebas cubren homografía, filtro de tomas, máquina de eventos y validaciones de la API. No cubren todavía el pipeline completo con un video real ni el dashboard.
+Las pruebas cubren homografía, seguimiento de cámara, filtro de tomas, seguimiento de jugadores, máquina de eventos y validaciones de la API. El pipeline completo y el dashboard se comprobaron a mano con 62 s de un partido real, no con pruebas automáticas.
 
 ## Límites conocidos
 
-- **Cámara móvil.** La homografía se calcula una vez por video. En las transmisiones la cámara panea y hace zoom, así que las posiciones en metros solo valen con cámara fija. Es la fase 07.
+- **Cámara móvil.** El seguimiento supone una cámara que gira sin desplazarse. No sirve con drones ni con cámaras que se mueven por la banda.
+- **Medidas de la cancha.** Todas se tratan como de 100 × 37 m. Las de la UFA son más grandes, así que en esos partidos las distancias salen cortas.
 - **Cortes.** Los videos limpios unen tramos separados. El seguimiento y la posesión no se reinician en cada corte.
 - **Disco.** Los pesos actuales son los genéricos de COCO, que rara vez ven el disco. Entrenar los propios es la fase 06.
 - **Cambio de lado.** La dirección de ataque no cambia después de cada gol.

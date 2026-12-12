@@ -45,7 +45,7 @@ flowchart LR
     L -.-> W
 ```
 
-El truco central es la **homografía**: con las cuatro esquinas de la cancha se calcula cómo pasar de la perspectiva de la cámara a una vista desde arriba.
+El truco central es la **homografía**: a partir de las líneas de la cancha se calcula cómo pasar de la perspectiva de la cámara a una vista desde arriba. Cuando la cámara gira o hace zoom, se recalcula en cada cuadro.
 
 ```mermaid
 flowchart LR
@@ -130,11 +130,17 @@ uv run python services/cv-worker/scripts/check_gpu.py
 uv run uvicorn ultimate_api.app:app --reload --port 8000
 ```
 
-**5. Tu video.** Por ahora requiere cámara fija con las cuatro esquinas visibles.
+**5. Tu video.** Si la cámara se mueve, primero se sigue su movimiento y luego marcas unos puntos sobre las líneas.
 
 ```powershell
-uv run python services/cv-worker/scripts/calibrate.py ruta/partido.mp4
+uv run python services/cv-worker/scripts/seguir_camara.py ruta/partido.mp4
 ```
+
+```powershell
+uv run python services/cv-worker/scripts/calibrar_movil.py ruta/partido.mp4
+```
+
+Con cámara fija y las cuatro esquinas visibles basta `calibrate.py` en lugar de esos dos pasos.
 
 ```powershell
 uv run python services/cv-worker/scripts/process_video.py ruta/partido.mp4 --title "Mi partido"

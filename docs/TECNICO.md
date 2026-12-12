@@ -2,7 +2,7 @@
 
 Todo lo que necesitas para moverte por el código. Para una introducción visual, ve al [README](../README.md); para el estado por fases, a [PENDIENTES](../PENDIENTES.md); para el porqué de las decisiones, a [ARQUITECTURA](ARQUITECTURA.md).
 
-**Contenido:** [Servicios y puertos](#servicios-y-puertos) · [Estructura](#estructura) · [Tecnologías](#tecnologías) · [Endpoints](#endpoints) · [Pipeline de visión](#pipeline-de-visión) · [Base de datos](#base-de-datos) · [Dashboard](#dashboard) · [Asesor táctico](#asesor-táctico) · [Videos](#videos) · [Scripts](#scripts) · [Configuración](#configuración) · [Pruebas](#pruebas) · [Límites conocidos](#límites-conocidos)
+**Contenido:** [Servicios y puertos](#servicios-y-puertos) · [Estructura](#estructura) · [Tecnologías](#tecnologías) · [Endpoints](#endpoints) · [Pipeline de visión](#pipeline-de-visión) · [Base de datos](#base-de-datos) · [Dashboard](#dashboard) · [Asesor táctico](#asesor-táctico) · [Videos](#videos) · [Dataset](#dataset-del-detector) · [Scripts](#scripts) · [Configuración](#configuración) · [Pruebas](#pruebas) · [Límites conocidos](#límites-conocidos)
 
 ## Servicios y puertos
 
@@ -237,6 +237,19 @@ data/videos/
 
 Cada `<partido>.segmentos.json` guarda los rangos en segundos del video original, para poder volver al crudo.
 
+## Dataset del detector
+
+```text
+data/dataset/
+  images/{train,val}/NNN_partido.jpg      Frames a 1080p
+  labels/{train,val}/NNN_partido.txt      Personas en formato YOLO (clase 0)
+  disco.json                              Marcas manuales del disco, en píxeles
+```
+
+Se toman 160 frames por partido, uno al azar en cada tramo. Tres partidos completos, uno por división, quedan para validación: `open_oregon_colorado`, `femenino_scandal_grut` y `mixto_mixtape_red-flag`. El número inicial alterna los partidos, así que los primeros 500 frames ya cubren todos.
+
+La clase 0 incluye a todas las personas, también público y árbitros. Separar a los jugadores necesita la posición en la cancha y llega en la fase 08.
+
 ## Scripts
 
 Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script>`.
@@ -245,6 +258,8 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 |---|---|
 | `check_gpu.py` | Comprueba que PyTorch ve la GPU y que FP16 funciona |
 | `limpiar_videos.py [--solo nombre] [--analizar]` | Recorta las transmisiones a toma general. Reanudable |
+| `preparar_dataset.py [--por-partido 160]` | Extrae frames de los partidos de entrenamiento y preetiqueta a las personas. Reanudable |
+| `marcar_disco.py [--meta 500]` | Ventana para marcar el disco con un clic. Guarda en cada paso |
 | `calibrate.py video.mp4 [--frame N]` | Marca las 4 esquinas y guarda `<video>.homography.json` |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
 | `process_video.py video.mp4 --title "..."` | Pipeline completo hacia PostgreSQL |
@@ -265,7 +280,7 @@ Copia `.env.example` a `.env`. Nunca subas `.env`.
 | `INFER_WIDTH` | `1280` | Tamaño de inferencia |
 | `BATCH_SIZE` | `4` | Frames por lote |
 | `FLUSH_EVERY_FRAMES` | `300` | Cada cuántos frames se escribe en la base |
-| `DEVICE` | `cuda:0` | GPU |
+| `DEVICE` | `cuda:0` | GPU. Con `cpu` sirve de respaldo si la laptop limita la GPU por temperatura |
 
 ## Pruebas
 
@@ -283,6 +298,6 @@ Las pruebas cubren homografía, filtro de tomas, máquina de eventos y validacio
 
 - **Cámara móvil.** La homografía se calcula una vez por video. En las transmisiones la cámara panea y hace zoom, así que las posiciones en metros solo valen con cámara fija. Es la fase 07.
 - **Cortes.** Los videos limpios unen tramos separados. El seguimiento y la posesión no se reinician en cada corte.
-- **Disco.** Los pesos actuales son los genéricos de COCO. Entrenar los propios es la fase 06.
+- **Disco.** Los pesos actuales son los genéricos de COCO, que rara vez ven el disco. Entrenar los propios es la fase 06.
 - **Cambio de lado.** La dirección de ataque no cambia después de cada gol.
 - **Partidos largos.** El dashboard descarga todos los frames al abrir un partido.

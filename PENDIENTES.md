@@ -53,11 +53,12 @@ Registro de avance por fases. El número de cada fase encabeza sus commits: `06 
 
 ### 06 · Detector propio
 
-El modelo genérico ve bien a las personas, pero no distingue jugadores de público y casi no reconoce el disco.
+El modelo genérico ve bien a las personas, pero no distingue jugadores de público. Con una confianza de 0,25 o más solo reconoció un disco en 9 de 64 frames de muestra.
 
+- [x] Buscar la clase "frisbee" del modelo; antes se buscaba "balón" y aparecían conos
 - [ ] Extraer frames variados de los 16 partidos de entrenamiento
 - [ ] Preetiquetar a los jugadores de forma automática
-- [ ] Herramienta para marcar el disco con un clic
+- [x] Herramienta para marcar el disco con un clic
 - [ ] **Simón:** marcar el disco en los primeros 500 frames
 - [ ] Entrenar la primera versión y medirla
 - [ ] Usarla para etiquetar el resto, corregir los fallos y reentrenar

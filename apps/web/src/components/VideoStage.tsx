@@ -15,10 +15,12 @@ interface Props {
 export function VideoStage({ data, frameIdx, onVideo }: Props) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [videoError, setVideoError] = useState(false);
-  const toPx = useMemo(() => (data.homography ? invert3(data.homography) : null), [data.homography]);
+  const [videoSize, setVideoSize] = useState<{ w: number; h: number } | null>(null);
+  const h = data.frames[frameIdx]?.homography ?? data.homography; // por frame con cámara móvil
+  const toPx = useMemo(() => (h ? invert3(h) : null), [h]);
 
   const ref = useCanvas((ctx, cw, ch) => {
-    const src = data.frameSize ?? (video?.videoWidth ? { w: video.videoWidth, h: video.videoHeight } : null);
+    const src = data.frameSize ?? videoSize;
     if (!toPx || !src) return;
     // object-contain: el video ocupa el máximo posible manteniendo proporción.
     const k = Math.min(cw / src.w, ch / src.h);
@@ -83,6 +85,7 @@ export function VideoStage({ data, frameIdx, onVideo }: Props) {
           src={data.videoUrl}
           className="absolute inset-0 h-full w-full object-contain"
           preload="auto"
+          onLoadedMetadata={(e) => setVideoSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })}
           onError={() => setVideoError(true)}
         />
       )}
@@ -97,9 +100,9 @@ export function VideoStage({ data, frameIdx, onVideo }: Props) {
           No se encontró el archivo de video en la ruta guardada para este partido.
         </div>
       )}
-      {!data.homography && (
+      {!h && (
         <div className="absolute left-3 top-3 label rounded border border-danger/40 bg-bg/80 px-2 py-1 text-danger">
-          Partido sin calibrar · overlay desactivado
+          Toma sin calibrar · overlay desactivado
         </div>
       )}
     </div>

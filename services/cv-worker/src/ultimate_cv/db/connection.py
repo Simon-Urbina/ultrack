@@ -24,13 +24,13 @@ def create_match(conn: psycopg.Connection, title: str, video_path: str, fps: flo
 
 
 def copy_tracking_frames(conn: psycopg.Connection, match_id: int, rows: Iterable[tuple]) -> None:
-    """rows: (frame_idx, timestamp_sec, disc_x, disc_y, players_list)."""
+    """rows: (frame_idx, timestamp_sec, disc_x, disc_y, players_list, homography); esta última solo con cámara móvil."""
     with conn.cursor() as cur:
         with cur.copy(
-            "COPY tracking_frames (match_id, frame_idx, timestamp_sec, disc_x, disc_y, players) FROM STDIN"
+            "COPY tracking_frames (match_id, frame_idx, timestamp_sec, disc_x, disc_y, players, homography) FROM STDIN"
         ) as copy:
-            for frame_idx, ts, dx, dy, players in rows:
-                copy.write_row((match_id, frame_idx, ts, dx, dy, json.dumps(players)))
+            for frame_idx, ts, dx, dy, players, h in rows:
+                copy.write_row((match_id, frame_idx, ts, dx, dy, json.dumps(players), json.dumps(h) if h else None))
     conn.commit()
 
 

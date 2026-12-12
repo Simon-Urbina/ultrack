@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ultimate_cv.calibration.homography import compute_homography, fit_landmarks, from_json, project_points, to_json
+from ultimate_cv.calibration.homography import compute_homography, fit_landmarks, from_json, near_field, project_points, to_json
 
 
 def test_corners_map_to_field():
@@ -30,3 +30,8 @@ def test_landmarks_rejects_insufficient_marks():
     on_one_line = [(x, 0) for x in (0, 18, 50, 82, 100)]
     with pytest.raises(ValueError):
         fit_landmarks(np.array([[x * 10, 200 + x, 1] for x, _ in on_one_line], dtype=float), on_one_line)
+
+
+def test_near_field_discards_points_beyond_horizon():
+    xy = np.array([[50, 18], [-10, 40], [50, -25], [40000, 10], [np.nan, 5], [-np.inf, 5]])
+    assert near_field(xy, 20).tolist() == [True, True, False, False, False, False]

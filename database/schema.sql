@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS matches (
     title             VARCHAR(255) NOT NULL,
     video_path        TEXT NOT NULL,
     fps               NUMERIC(5,2) NOT NULL,
-    homography_matrix JSONB,                 -- 3x3, píxeles -> metros; NULL hasta calibrar
+    homography_matrix JSONB,                 -- 3x3, píxeles -> metros; NULL con cámara móvil
     team_a_name       VARCHAR(100),
     team_b_name       VARCHAR(100),
     status            VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending | processing | done | error
@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS tracking_frames (
     players       JSONB NOT NULL,
     PRIMARY KEY (match_id, frame_idx)
 );
+-- Cámara móvil: 3x3 píxeles -> metros de ese frame. NULL con cámara fija (vale matches.homography_matrix).
+ALTER TABLE tracking_frames ADD COLUMN IF NOT EXISTS homography JSONB;
 
 CREATE TABLE IF NOT EXISTS game_events (
     id                SERIAL PRIMARY KEY,

@@ -31,7 +31,7 @@ class YoloDetector:
         results = self.model.predict(
             frames,
             imgsz=settings.infer_width,
-            half=True,               # FP16 obligatorio para caber en 6 GB
+            half=settings.device != "cpu",  # FP16 obligatorio para caber en 6 GB; la CPU no lo soporta
             device=settings.device,
             conf=self.conf,
             verbose=False,

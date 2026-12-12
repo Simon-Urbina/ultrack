@@ -20,26 +20,13 @@ import cv2
 import numpy as np
 
 from ultimate_cv.config import REPO_ROOT
+from ultimate_cv.ui import LENS, VOLT, lens
 
 DATASET = REPO_ROOT / "data" / "dataset"
 MARKS = DATASET / "disco.json"
 WIN = "Ultrack - marcar disco"
 VIEW_W = 1600
-LENS, ZOOM = 300, 6
 RATIO = 0.6  # alto/ancho de la caja: el disco casi siempre se ve inclinado
-
-
-def lens(frame: np.ndarray, x: float, y: float, size: int) -> np.ndarray:
-    """Recorte ampliado centrado en (x, y), con la caja que se guardaría."""
-    half = LENS // ZOOM // 2
-    pad = cv2.copyMakeBorder(frame[max(int(y) - half, 0): int(y) + half, max(int(x) - half, 0): int(x) + half],
-                             max(half - int(y), 0), max(int(y) + half - frame.shape[0], 0),
-                             max(half - int(x), 0), max(int(x) + half - frame.shape[1], 0), cv2.BORDER_CONSTANT)
-    out = cv2.resize(pad, (LENS, LENS), interpolation=cv2.INTER_NEAREST)
-    c, w, h = LENS // 2, int(size * ZOOM / 2), int(size * RATIO * ZOOM / 2)
-    cv2.rectangle(out, (c - w, c - h), (c + w, c + h), (58, 255, 212), 1)
-    cv2.rectangle(out, (0, 0), (LENS - 1, LENS - 1), (58, 255, 212), 2)
-    return out
 
 
 def save(marks: dict) -> None:
@@ -79,13 +66,14 @@ def main() -> None:
             mark = marks[name]
             state = " | sin disco" if mark is None else " | saltado" if mark == "saltar" else " | marcado"
             if isinstance(mark, list):
-                cv2.circle(view, (int(mark[0] * scale), int(mark[1] * scale)), 14, (58, 255, 212), 2)
+                cv2.circle(view, (int(mark[0] * scale), int(mark[1] * scale)), 14, VOLT, 2)
         mouse["click"] = None
         while True:
             x, y = mouse["x"] / scale, mouse["y"] / scale
             canvas = view.copy()
             left = mouse["x"] > VIEW_W / 2
-            canvas[40:40 + LENS, (10 if left else VIEW_W - LENS - 10):][:, :LENS] = lens(frame, x, y, mouse["size"])
+            canvas[40:40 + LENS, (10 if left else VIEW_W - LENS - 10):][:, :LENS] = lens(
+                frame, x, y, (mouse["size"], mouse["size"] * RATIO))
             cv2.rectangle(canvas, (0, 0), (VIEW_W, 36), (25, 15, 11), -1)
             cv2.putText(canvas, f"{len(marks)}/{meta}{state} | clic=disco  espacio=no se ve  s=saltar  a=anterior  q=salir",
                         (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)

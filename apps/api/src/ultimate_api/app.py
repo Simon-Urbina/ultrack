@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
+from ultimate_cv.calibration.projector import FieldProjector
 from ultimate_cv.db.connection import connect
 from ultimate_cv.tactical.advisor import get_or_create_advice
 from ultimate_cv.tactical.context import build_context
@@ -55,7 +56,7 @@ def get_match(match_id: int) -> dict:
 def get_frames(match_id: int, start: int = 0, end: int | None = None) -> list[dict]:
     end = min(end if end is not None else start + MAX_FRAMES_PER_REQUEST, start + MAX_FRAMES_PER_REQUEST)
     return _query(
-        "SELECT frame_idx, timestamp_sec, disc_x, disc_y, players FROM tracking_frames"
+        "SELECT frame_idx, timestamp_sec, disc_x, disc_y, players, homography FROM tracking_frames"
         " WHERE match_id = %s AND frame_idx BETWEEN %s AND %s ORDER BY frame_idx",
         (match_id, start, end),
     )
@@ -111,26 +112,26 @@ class ProcessRequest(BaseModel):
     title: str
 
 
-def _run_processing(req: ProcessRequest) -> None:
-    from ultimate_cv.calibration.homography import from_json
+def _run_processing(req: ProcessRequest, projector: FieldProjector) -> None:
     from ultimate_cv.pipeline import process_video
 
     try:
-        hfile = Path(req.video_path).with_suffix(".homography.json")
-        process_video(req.video_path, req.title, from_json(hfile.read_text()))
+        process_video(req.video_path, req.title, projector)
     finally:
         _gpu_lock.release()
 
 
 @app.post("/api/matches/process", status_code=202)
 def process(req: ProcessRequest, tasks: BackgroundTasks) -> dict:
-    """Encola un video ya calibrado (services/cv-worker/scripts/calibrate.py). El progreso se ve en matches.status."""
+    """Encola un video ya calibrado (cámara fija o móvil). El progreso se ve en matches.status."""
     video = Path(req.video_path)
     if not video.exists():
         raise HTTPException(400, "No existe el video")
-    if not video.with_suffix(".homography.json").exists():
-        raise HTTPException(400, "Falta calibrar: ejecuta scripts/calibrate.py con ese video")
+    try:
+        projector = FieldProjector.load(video)
+    except FileNotFoundError as e:
+        raise HTTPException(400, str(e)) from e
     if not _gpu_lock.acquire(blocking=False):
         raise HTTPException(409, "Ya hay un video procesándose")
-    tasks.add_task(_run_processing, req)
+    tasks.add_task(_run_processing, req, projector)
     return {"queued": True}

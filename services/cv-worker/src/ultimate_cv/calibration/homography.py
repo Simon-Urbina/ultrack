@@ -104,3 +104,9 @@ def pick_corners_interactive(frame: np.ndarray, display_width: int = 1600) -> np
             raise SystemExit("Calibración cancelada")
     cv2.destroyWindow(win)
     return np.array(clicks, dtype=np.float32)
+
+
+def near_field(xy: np.ndarray, margin_m: float) -> np.ndarray:
+    """Máscara de posiciones a menos de margin_m de la cancha. Cerca del horizonte las proyecciones no valen."""
+    xy = np.asarray(xy, dtype=float).reshape(-1, 2)
+    return np.all((xy >= -margin_m) & (xy <= np.array([FIELD_LENGTH_M, FIELD_WIDTH_M]) + margin_m), axis=1)

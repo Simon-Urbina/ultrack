@@ -10,7 +10,8 @@ from collections.abc import Iterator
 import cv2
 import numpy as np
 
-from ultimate_cv.calibration.homography import project_points
+from ultimate_cv.calibration.homography import near_field, project_points, to_json
+from ultimate_cv.calibration.projector import FieldProjector
 from ultimate_cv.config import settings
 from ultimate_cv.db import connection as db
 from ultimate_cv.detectors.yolo import DISC_CLASSES, PERSON_CLASS, YoloDetector
@@ -19,6 +20,7 @@ from ultimate_cv.tracking.teams import TeamClassifier, torso_color
 from ultimate_cv.tracking.tracker import PlayerTracker, foot_points
 
 TEAM_FIT_FRAMES = 60
+DISC_MARGIN_M = 20.0    # un disco en el aire se proyecta más lejos de lo que está, pero no tanto
 
 
 def iter_batches(video_path: str, batch_size: int) -> Iterator[tuple[int, list[np.ndarray]]]:
@@ -42,9 +44,7 @@ def iter_batches(video_path: str, batch_size: int) -> Iterator[tuple[int, list[n
         cap.release()
 
 
-def process_video(video_path: str, title: str, homography: np.ndarray) -> int:
-    from ultimate_cv.calibration.homography import to_json
-
+def process_video(video_path: str, title: str, projector: FieldProjector) -> int:
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     cap.release()
@@ -56,7 +56,7 @@ def process_video(video_path: str, title: str, homography: np.ndarray) -> int:
     sm = PossessionStateMachine(fps=fps)
 
     with db.connect() as conn:
-        match_id = db.create_match(conn, title, video_path, fps, to_json(homography))
+        match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None)
         buffer, events = [], []
         try:
             for start, frames in iter_batches(video_path, settings.batch_size):
@@ -72,6 +72,10 @@ def process_video(video_path: str, title: str, homography: np.ndarray) -> int:
                             teams.fit(np.array(team_samples))
                     labels = teams.predict(colors)
 
+                    homography = projector.at(fidx)
+                    if homography is None:  # sin ubicar en la cancha (otra cámara, repetición): no hay metros
+                        buffer.append((fidx, round(fidx / fps, 3), None, None, [], None))
+                        continue
                     pos = project_points(homography, foot_points(tracked.xyxy))
                     players = [
                         {"id": int(t), "team": lab, "x": round(float(p[0]), 2), "y": round(float(p[1]), 2)}
@@ -83,10 +87,13 @@ def process_video(video_path: str, title: str, homography: np.ndarray) -> int:
                     if disc_mask.any():
                         best = det.xyxy[disc_mask][det.confidence[disc_mask].argmax()]
                         c = np.array([[(best[0] + best[2]) / 2, (best[1] + best[3]) / 2]])
-                        disc = tuple(float(v) for v in project_points(homography, c)[0])
+                        xy = project_points(homography, c)
+                        if near_field(xy, DISC_MARGIN_M)[0]:
+                            disc = tuple(float(v) for v in xy[0])
 
                     events.extend(sm.update(fidx, disc, players))
-                    buffer.append((fidx, round(fidx / fps, 3), *(disc or (None, None)), players))
+                    buffer.append((fidx, round(fidx / fps, 3), *(disc or (None, None)), players,
+                                   None if projector.fixed is not None else homography.tolist()))
 
                 if len(buffer) >= settings.flush_every_frames:
                     db.copy_tracking_frames(conn, match_id, buffer)

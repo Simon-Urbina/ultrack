@@ -15,6 +15,8 @@ export interface TrackingFrame {
   disc_x: number | null;
   disc_y: number | null;
   players: PlayerPos[];
+  /** Cámara móvil: homografía propia de este frame. */
+  homography?: number[][] | null;
 }
 
 export interface GameEvent {

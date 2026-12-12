@@ -38,3 +38,14 @@ def test_teams_are_known_before_processing(tmp_path):
     teams = fit_teams(str(video), lambda frames: [det] * len(frames), FieldProjector(fixed=TO_FIELD))
     labels = [teams.label(s) for s in teams.side(people_in_field(frame, det, TO_FIELD)[1])]
     assert labels[0] == labels[1] != labels[2] == labels[3]
+
+
+def test_scoring_team_depends_on_the_side_of_the_scoreboard():
+    from ultimate_cv.events.scoreboard import Score
+    from ultimate_cv.pipeline import scoring_team
+
+    change = Score(3, 2, 1), Score(4, 2, 1)
+    assert scoring_team(change, "left") == "A" and scoring_team(change, "right") == "B"
+    assert scoring_team(change, None) is None
+    assert scoring_team((None, Score(4, 2, 1)), "left") is None
+    assert scoring_team((Score(3, 2, 1), Score(4, 3, 1)), "left") is None

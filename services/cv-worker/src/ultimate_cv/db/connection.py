@@ -35,6 +35,10 @@ def copy_tracking_frames(conn: psycopg.Connection, match_id: int, rows: Iterable
     conn.commit()
 
 
+def _round(value: float | None, digits: int) -> float | None:
+    return None if value is None else round(value, digits)
+
+
 def insert_events(conn: psycopg.Connection, match_id: int, events) -> None:
     with conn.cursor() as cur:
         cur.executemany(
@@ -43,8 +47,8 @@ def insert_events(conn: psycopg.Connection, match_id: int, events) -> None:
             " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             [
                 (match_id, e.event_type, e.throw_type, e.team, e.thrower_track_id, e.receiver_track_id,
-                 e.start_frame, e.end_frame, *e.origin, *e.dest, round(e.distance_meters, 2), round(e.flight_time_sec, 3),
-                 None if e.yards_gained_m is None else round(e.yards_gained_m, 2))
+                 e.start_frame, e.end_frame, *(e.origin or (None, None)), *(e.dest or (None, None)),
+                 _round(e.distance_meters, 2), _round(e.flight_time_sec, 3), _round(e.yards_gained_m, 2))
                 for e in events
             ],
         )

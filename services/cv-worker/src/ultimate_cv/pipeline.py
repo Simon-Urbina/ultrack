@@ -16,6 +16,7 @@ from ultimate_cv.calibration.projector import FieldProjector
 from ultimate_cv.config import settings
 from ultimate_cv.db import connection as db
 from ultimate_cv.detectors.yolo import DISC_CLASSES, PERSON_CLASS, Detections, YoloDetector
+from ultimate_cv.events.scoreboard import Score, ScoreTracker, read_score
 from ultimate_cv.events.state_machine import PossessionStateMachine
 from ultimate_cv.tracking.teams import TeamClassifier, torso_color
 from ultimate_cv.tracking.tracker import PlayerTracker, foot_points
@@ -23,6 +24,7 @@ from ultimate_cv.tracking.tracker import PlayerTracker, foot_points
 TEAM_FRAMES = 60        # repartidos por todo el video
 TEAM_MIN_SAMPLES = 20
 ATTACK = {"right": {"A": 1, "B": -1}, "left": {"A": -1, "B": 1}, None: {}}  # A es el de camiseta más clara
+SCORE_EVERY_SEC = 0.5
 DISC_MARGIN_M = 20.0    # un disco en el aire se proyecta más lejos de lo que está, pero no tanto
 
 
@@ -76,12 +78,22 @@ def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detecti
     return teams
 
 
+def scoring_team(change: tuple[Score | None, Score], light_score: Literal["left", "right"] | None) -> str | None:
+    """Equipo que sumó un punto; None si no se sabe cuál es cuál o si el marcador saltó más de un punto."""
+    before, now = change
+    if before is None or light_score is None or now.total - before.total != 1:
+        return None
+    return "A" if (now.left > before.left) == (light_score == "left") else "B"
+
+
 def process_video(video_path: str, title: str, projector: FieldProjector,
                   light_team: str | None = None, dark_team: str | None = None,
-                  light_attacks: Literal["left", "right"] | None = None) -> int:
+                  light_attacks: Literal["left", "right"] | None = None,
+                  light_score: Literal["left", "right"] | None = None) -> int:
     """light_team y dark_team: nombres de los equipos de camiseta más clara y más oscura.
 
-    light_attacks: hacia dónde ataca el de camiseta clara al empezar el video. Sin eso no se reconocen goles ni avances.
+    light_attacks: hacia dónde ataca el de camiseta clara en el primer punto. Sin eso no se sabe si un pase avanza o es gol.
+    light_score: lado del marcador de la transmisión donde está. Con eso se suman los goles que no se vieron.
     """
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
@@ -91,6 +103,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
     tracker = PlayerTracker(fps)
     teams = fit_teams(video_path, detector.detect_batch, projector)
     sm = PossessionStateMachine(fps=fps, attack_direction=ATTACK[light_attacks])
+    scoreboard, score_step = ScoreTracker(fps), max(1, round(SCORE_EVERY_SEC * fps))
 
     with db.connect() as conn:
         match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None,
@@ -103,6 +116,9 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                     if projector.is_cut(fidx):
                         tracker.reset()
                         sm.reset()
+                    if fidx % score_step == 0 and (change := scoreboard.update(fidx, read_score(frame))):
+                        direction = {t: -d if scoreboard.flipped else d for t, d in ATTACK[light_attacks].items()}
+                        events.extend(sm.score_changed(fidx, scoring_team(change, light_score), direction))
                     homography = projector.at(fidx)
                     if homography is None:  # sin ubicar en la cancha (otra cámara, repetición): no hay metros
                         buffer.append((fidx, round(fidx / fps, 3), None, None, [], None))

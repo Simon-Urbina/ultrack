@@ -6,6 +6,8 @@ MIN_HOLD_FRAMES frames seguidos.
 
 Tras un gol los equipos cambian de lado y saca (pull) el que anotó. Hasta que el rival tenga el disco no hay juego:
 lo que pase antes es gente llevándolo a la línea.
+
+Si la transmisión tiene marcador, manda él (`score_changed`): dice hacia dónde ataca cada uno y qué goles no se vieron.
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from ultimate_cv.config import ENDZONE_DEPTH_M, FIELD_LENGTH_M
 
 POSSESSION_RADIUS_M = 1.5
 MIN_HOLD_FRAMES = 3
+GOAL_TO_SCORE_SEC = 30.0  # el marcador tarda unos segundos en sumar el gol
 PULL_MIN_M = 25.0  # menos que esto es alguien pasándole el disco al rival con la mano
 
 
@@ -23,18 +26,20 @@ PULL_MIN_M = 25.0  # menos que esto es alguien pasándole el disco al rival con 
 class GameEvent:
     event_type: str                  # pass | turnover | goal | pull
     team: str
-    thrower_track_id: int
+    thrower_track_id: int | None     # None en un gol que solo se sabe por el marcador
     receiver_track_id: int | None
     start_frame: int
     end_frame: int
-    origin: tuple[float, float]
-    dest: tuple[float, float]
-    flight_time_sec: float
+    origin: tuple[float, float] | None = None
+    dest: tuple[float, float] | None = None
+    flight_time_sec: float | None = None
     throw_type: str | None = None
     yards_gained_m: float | None = None  # avance hacia la endzone rival; None si no se sabe hacia dónde ataca
 
     @property
-    def distance_meters(self) -> float:
+    def distance_meters(self) -> float | None:
+        if self.origin is None or self.dest is None:
+            return None
         return math.dist(self.origin, self.dest)
 
 
@@ -50,17 +55,28 @@ class _Holder:
 @dataclass
 class PossessionStateMachine:
     fps: float
-    # shortcut: solo cambia al detectar un gol; un gol perdido, uno falso o el medio tiempo la dejan al revés.
-    # Cuando se lea el marcador de la transmisión, corregirla con él.
+    # shortcut: sin marcador solo cambia al detectar un gol; un gol perdido, uno falso o el medio tiempo la dejan al revés.
     attack_direction: dict[str, int] = field(default_factory=dict)  # 1 = hacia x = 100; vacío = no se sabe
     _holder: _Holder | None = None
     _candidate: tuple[int, str, int] | None = None   # (track_id, team, frames_cerca)
     _release: tuple[int, tuple[float, float]] | None = None
     _pulling: str | None = None  # quien anotó y todavía no ha sacado
+    _last_goal: int | None = None  # frame del último gol visto
+    _has_scoreboard: bool = False
 
     def reset(self) -> None:
         """En un corte no se sabe qué pasó entre las dos tomas: se olvida quién tenía el disco."""
         self._holder = self._candidate = self._release = None
+
+    def score_changed(self, frame_idx: int, scorer: str | None, attack_direction: dict[str, int]) -> list[GameEvent]:
+        """El marcador sumó un punto (scorer es None si no se sabe de quién, o en la primera lectura)."""
+        self._has_scoreboard = True
+        self.attack_direction = attack_direction
+        if scorer is None or (self._last_goal is not None and frame_idx - self._last_goal <= GOAL_TO_SCORE_SEC * self.fps):
+            return []
+        self.reset()
+        self._pulling = scorer
+        return [GameEvent("goal", scorer, None, None, frame_idx, frame_idx)]
 
     def holder_at(self, frame_idx: int) -> int | None:
         """Quién tiene el disco; None si está en el aire o hace más de un segundo que no se ve."""
@@ -126,8 +142,9 @@ class PossessionStateMachine:
                     )
                 )
             if kind == "goal":
-                self._pulling = team
-                self.attack_direction = {t: -d for t, d in self.attack_direction.items()}
+                self._pulling, self._last_goal = team, frame_idx
+                if not self._has_scoreboard:
+                    self.attack_direction = {t: -d for t, d in self.attack_direction.items()}
                 self.reset()
                 return events
         if team != self._pulling:

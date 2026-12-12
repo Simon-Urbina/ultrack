@@ -14,13 +14,16 @@ ap.add_argument("--title", required=True)
 ap.add_argument("--claro", help="nombre del equipo de camiseta más clara")
 ap.add_argument("--oscuro", help="nombre del equipo de camiseta más oscura")
 ap.add_argument("--claro-ataca", choices=["izquierda", "derecha"],
-                help="hacia dónde ataca el equipo claro al empezar; sin esto no se reconocen goles")
+                help="hacia dónde ataca el equipo claro en el primer punto")
+ap.add_argument("--claro-marcador", choices=["izquierda", "derecha"],
+                help="lado del marcador de la transmisión donde está el equipo claro; suma los goles que no se vean")
 args = ap.parse_args()
+SIDE = {"izquierda": "left", "derecha": "right", None: None}
 
 try:
     projector = FieldProjector.load(args.video)
 except FileNotFoundError as e:
     raise SystemExit(str(e))
 match_id = process_video(str(Path(args.video).resolve()), args.title, projector, args.claro, args.oscuro,
-                         {"izquierda": "left", "derecha": "right", None: None}[args.claro_ataca])
+                         SIDE[args.claro_ataca], SIDE[args.claro_marcador])
 print("Partido procesado, id =", match_id)

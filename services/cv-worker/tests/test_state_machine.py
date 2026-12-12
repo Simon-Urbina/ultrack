@@ -85,3 +85,16 @@ def test_holder_is_known_only_while_the_disc_is_with_them():
     assert sm.holder_at(100) is None      # hace rato que no se ve el disco
     sm.update(6, (40, 18), [a1])
     assert sm.holder_at(6) is None        # en el aire
+
+
+def test_scoreboard_adds_missed_goals_and_rules_the_direction():
+    sm = PossessionStateMachine(fps=30, attack_direction={"A": 1, "B": -1})
+    assert sm.score_changed(0, None, {"A": 1, "B": -1}) == []  # primera lectura
+    missed = sm.score_changed(900, "B", {"A": -1, "B": 1})
+    assert [(e.event_type, e.team, e.thrower_track_id, e.distance_meters) for e in missed] == [("goal", "B", None, None)]
+    # Un gol que sí se vio no se repite, y la dirección espera al marcador
+    _hold(sm, 1000, (30, 18), [{"id": 1, "team": "A", "x": 30, "y": 18}])
+    assert [e.event_type for e in _hold(sm, 1010, (10, 18), [{"id": 2, "team": "A", "x": 10, "y": 18}])] == ["goal"]
+    assert sm.attack_direction == {"A": -1, "B": 1}
+    assert sm.score_changed(1200, "A", {"A": 1, "B": -1}) == []
+    assert sm.attack_direction == {"A": 1, "B": -1}

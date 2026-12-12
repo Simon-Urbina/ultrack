@@ -114,14 +114,16 @@ class ProcessRequest(BaseModel):
     title: str
     light_team: str | None = Field(None, max_length=100)  # camiseta más clara
     dark_team: str | None = Field(None, max_length=100)
-    light_attacks: Literal["left", "right"] | None = None  # al empezar el video; sin esto no se reconocen goles
+    light_attacks: Literal["left", "right"] | None = None  # en el primer punto
+    light_score: Literal["left", "right"] | None = None  # su lado en el marcador de la transmisión
 
 
 def _run_processing(req: ProcessRequest, projector: FieldProjector) -> None:
     from ultimate_cv.pipeline import process_video
 
     try:
-        process_video(req.video_path, req.title, projector, req.light_team, req.dark_team, req.light_attacks)
+        process_video(req.video_path, req.title, projector, req.light_team, req.dark_team, req.light_attacks,
+                      req.light_score)
     finally:
         _gpu_lock.release()
 

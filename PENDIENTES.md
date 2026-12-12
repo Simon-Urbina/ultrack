@@ -2,7 +2,7 @@
 
 Registro de avance por fases. El número de cada fase encabeza sus commits: `06 - Descripción`.
 
-**Ahora:** fase 08, primer partido real completo. La fase 06 está en pausa: falta marcar el disco en 500 frames.
+**Ahora:** fase 09, eventos. La fase 08 espera a poder dejar el PC encendido para procesar un partido completo. La fase 06 está en pausa: falta marcar el disco en 500 frames.
 
 | Fase | Tema | Estado |
 |---|---|---|
@@ -14,7 +14,7 @@ Registro de avance por fases. El número de cada fase encabeza sus commits: `06 
 | [06](#06--detector-propio) | Detector propio de jugadores y disco | 🔨 En curso |
 | [07](#07--cámara-móvil) | Calibración con cámara móvil | 🔨 En curso |
 | [08](#08--primer-partido-real-completo) | Primer partido real completo | 🔨 En curso |
-| [09](#09--eventos-completos) | Eventos completos | ⏳ Por hacer |
+| [09](#09--eventos-completos) | Eventos completos | 🔨 En curso |
 | [10](#10--pose-y-tipo-de-lanzamiento) | Pose y tipo de lanzamiento | ⏳ Por hacer |
 | [11](#11--probabilidad-de-gol-epv) | Probabilidad de gol (EPV) | ⏳ Por hacer |
 | [12](#12--asesor-con-datos-reales) | Asesor con datos reales | ⏳ Por hacer |
@@ -97,9 +97,11 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 
 ### 09 · Eventos completos
 
-- [ ] Reconocer el pull
-- [ ] Cambiar la dirección de ataque después de cada gol
-- [ ] Calcular el avance neto de cada pase
+- [x] Reconocer el pull: lanzamiento de 25 m o más del equipo que acaba de anotar
+- [x] Cambiar la dirección de ataque después de cada gol
+- [x] Calcular el avance neto de cada pase
+- [ ] Comprobar goles y pulls en un partido real (por ahora solo con pruebas simuladas)
+- [ ] Corregir la dirección de ataque con el marcador si se pierde un gol, y en el medio tiempo
 - [ ] Comparar los eventos detectados con un conteo manual
 
 ### 10 · Pose y tipo de lanzamiento

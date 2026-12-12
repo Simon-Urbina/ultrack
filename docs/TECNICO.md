@@ -112,7 +112,7 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 | GET | `/api/matches/{id}/advice` | Análisis ya guardados; no llama al LLM |
 | GET | `/api/matches/{id}/video` | El MP4, con soporte de `Range` para poder saltar |
 | POST | `/api/events/{id}/advice` | Análisis táctico de un evento; llama al LLM si no está en caché |
-| POST | `/api/matches/process` | Pone a procesar un video calibrado. Recibe `video_path`, `title` y, si se quiere, `light_team` y `dark_team` |
+| POST | `/api/matches/process` | Pone a procesar un video calibrado. Recibe `video_path`, `title` y, si se quiere, `light_team`, `dark_team` y `light_attacks` (`left` o `right`) |
 
 **Frames.** Cada petición abarca como máximo 1800 números de frame a partir de `start` (30 s a 60 fps); ambos extremos se incluyen.
 
@@ -244,7 +244,7 @@ erDiagram
 
 Borrar un partido borra en cascada sus frames, eventos y análisis. `status` pasa de `processing` a `done` o `error`.
 
-El pipeline todavía no rellena `throw_type`, `yards_gained_m`, `epv_before` ni `epv_after`. `has_disc` solo aparece en `players` para quien tiene el disco.
+El pipeline todavía no rellena `throw_type`, `epv_before` ni `epv_after`. `yards_gained_m` son metros hacia la endzone rival, y queda vacío si no se indicó la dirección de ataque. Esa dirección se invierte con cada gol detectado: si se pierde un gol, o al pasar el medio tiempo, queda al revés. `has_disc` solo aparece en `players` para quien tiene el disco.
 
 ## Dashboard
 
@@ -312,7 +312,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
 | `calibrar_movil.py video.mp4` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
-| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..."` | Pipeline completo hacia PostgreSQL. Los nombres de los equipos son opcionales |
+| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro al empezar; sin él no se reconocen goles ni avances |
 
 ## Configuración
 

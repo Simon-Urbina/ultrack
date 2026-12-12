@@ -9,6 +9,7 @@ import { Wordmark } from "./components/Logo";
 import { buildDemo } from "./demo";
 import { fmtClock, HUCK_MIN_M } from "./geometry";
 import type { GameEvent, MatchData, MatchSummary } from "./types";
+import { useFrames } from "./useFrames";
 import { usePlayback } from "./usePlayback";
 
 const RATES = [0.25, 0.5, 1, 2];
@@ -18,7 +19,7 @@ export default function App() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [source, setSource] = useState<"demo" | number>("demo");
-  const [data, setData] = useState<MatchData>(demo);
+  const [match, setMatch] = useState<MatchData>(demo);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
 
@@ -29,11 +30,12 @@ export default function App() {
   useEffect(() => {
     setLoadError(null);
     setVideo(null);
-    if (source === "demo") { setData(demo); return; }
-    loadMatch(source).then(setData).catch((e) => { setLoadError(String(e.message ?? e)); setSource("demo"); });
+    if (source === "demo") { setMatch(demo); return; }
+    loadMatch(source).then(setMatch).catch((e) => { setLoadError(String(e.message ?? e)); setSource("demo"); });
   }, [source, demo]);
 
-  const pb = usePlayback(data.durationSec, data.videoUrl ? video : null);
+  const pb = usePlayback(match.durationSec, match.videoUrl ? video : null);
+  const data = useFrames(match, pb.time, setLoadError);
   const frameIdx = useMemo(() => frameIndexAt(data, pb.time), [data, pb.time]);
   const frame = data.frames[frameIdx];
   const curFrame = frame?.frame_idx ?? Math.round(pb.time * data.fps);
@@ -45,7 +47,7 @@ export default function App() {
   useEffect(() => {
     const t = Number(new URLSearchParams(window.location.search).get("t"));
     if (t > 0) seek(t);
-  }, [data, seek]);
+  }, [match, seek]);
 
   const goals = useMemo(() => {
     const g = { A: 0, B: 0 };
@@ -105,7 +107,7 @@ export default function App() {
         </Panel>
         <div className="min-h-0 bg-panel xl:row-span-2 xl:row-start-1 xl:col-start-3">
           <AdvisorPanel data={data} epv={epv} event={event} onSelect={select}
-            onAdvice={(id, text) => setData((d) => ({ ...d, advice: { ...d.advice, [id]: text } }))} />
+            onAdvice={(id, text) => setMatch((d) => ({ ...d, advice: { ...d.advice, [id]: text } }))} />
         </div>
         <div className="bg-panel xl:col-span-2 h-[190px]">
           <Timeline data={data} time={pb.time} selectedId={event?.id ?? null} onSeek={pb.seek} onSelect={select} />
@@ -115,15 +117,16 @@ export default function App() {
   );
 }
 
-/** Índice del último frame con frame_idx <= t·fps (búsqueda binaria; los frames vienen ordenados). */
+/** Índice del último frame con frame_idx <= t·fps (búsqueda binaria; los frames vienen ordenados).
+ *  -1 si ese tramo aún no se ha descargado: mejor no dibujar nada que posiciones de otro momento. */
 function frameIndexAt(data: MatchData, t: number): number {
   const target = Math.floor(t * data.fps + 1e-6);
-  let lo = 0, hi = data.frames.length - 1, ans = 0;
+  let lo = 0, hi = data.frames.length - 1, ans = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
     if (data.frames[mid].frame_idx <= target) { ans = mid; lo = mid + 1; } else hi = mid - 1;
   }
-  return ans;
+  return ans >= 0 && target - data.frames[ans].frame_idx <= data.fps ? ans : -1;
 }
 
 function Panel({ title, meta, accent, children }: { title: string; meta?: string; accent?: boolean; children: ReactNode }) {

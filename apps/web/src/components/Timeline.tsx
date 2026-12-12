@@ -20,7 +20,7 @@ export function Timeline({ data, time, selectedId, onSeek, onSelect }: Props) {
   const hucks = useMemo(() => data.events.filter(isHuck), [data.events]);
   const turns = useMemo(() => data.events.filter((e) => e.event_type === "turnover"), [data.events]);
   const alerts = useMemo(() => data.events.filter((e) => isAlert(e, data)), [data]);
-  const step = dur > 600 ? 60 : dur > 120 ? 15 : 5;
+  const step = [5, 15, 60, 300].find((s) => dur / s <= 15) ?? 600; // unas 15 marcas como mucho, para que no se pisen
 
   const seekFromPointer = (clientX: number) => {
     const r = track.current!.getBoundingClientRect();

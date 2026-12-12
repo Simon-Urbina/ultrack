@@ -100,7 +100,7 @@ export function VideoStage({ data, frameIdx, onVideo }: Props) {
           No se encontró el archivo de video en la ruta guardada para este partido.
         </div>
       )}
-      {!h && (
+      {data.frames[frameIdx] && !h && (
         <div className="absolute left-3 top-3 label rounded border border-danger/40 bg-bg/80 px-2 py-1 text-danger">
           Toma sin calibrar · overlay desactivado
         </div>

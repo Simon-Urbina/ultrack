@@ -1,0 +1,48 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "tailwindcss";
+
+/* Ultrack: base oscura técnica + un solo acento "volt" que es el disco en vuelo. */
+@theme {
+  --color-bg: #0b0f19;
+  --color-panel: #111827;
+  --color-raise: #161f30;
+  --color-line: #1f2937;
+  --color-muted: #6b7280;
+  --color-volt: #d4ff3a;
+  --color-team-a: #5eead4;
+  --color-team-b: #fb7185;
+  --color-alert: #a78bfa;
+  --color-danger: #f43f5e;
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", Consolas, ui-monospace, monospace;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: #e5e7eb;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.display { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.label {
+  font-family: var(--font-display);
+  font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #9ca3af; font-weight: 600;
+}
+:focus-visible { outline: 2px solid var(--color-volt); outline-offset: 2px; }
+
+/* Esquinas de visor: guiño a la visión por computadora, sin bordes pesados. */
+.reticle { position: relative; }
+.reticle::before, .reticle::after {
+  content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none; z-index: 5;
+  border-color: rgba(212, 255, 58, 0.55);
+}
+.reticle::before { top: 6px; left: 6px; border-top: 1px solid; border-left: 1px solid; }
+.reticle::after { bottom: 6px; right: 6px; border-bottom: 1px solid; border-right: 1px solid; }

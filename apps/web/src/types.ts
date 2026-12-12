@@ -1,0 +1,62 @@
+// Tipos compartidos con el backend (espejo de database/schema.sql).
+export type Team = "A" | "B" | "?";
+
+export interface PlayerPos {
+  id: number;
+  team: Team;
+  x: number; // metros, 0..100
+  y: number; // metros, 0..37
+  has_disc?: boolean;
+}
+
+export interface TrackingFrame {
+  frame_idx: number;
+  timestamp_sec: number;
+  disc_x: number | null;
+  disc_y: number | null;
+  players: PlayerPos[];
+}
+
+export interface GameEvent {
+  id: number;
+  event_type: "pass" | "turnover" | "goal" | "pull";
+  throw_type: string | null;
+  team: "A" | "B" | null;
+  thrower_track_id: number | null;
+  receiver_track_id: number | null;
+  start_frame: number;
+  end_frame: number;
+  origin_x: number | null;
+  origin_y: number | null;
+  dest_x: number | null;
+  dest_y: number | null;
+  distance_meters: number | null;
+  flight_time_sec: number | null;
+  epv_before: number | null;
+  epv_after: number | null;
+}
+
+export interface MatchSummary {
+  id: number;
+  title: string;
+  fps: number;
+  status: string;
+}
+
+/** Todo lo que el dashboard necesita de un partido, venga del backend o del modo demo. */
+export interface MatchData {
+  id: number | "demo";
+  title: string;
+  fps: number;
+  durationSec: number;
+  teamA: string;
+  teamB: string;
+  /** 3x3 píxeles -> metros (como se guarda en matches.homography_matrix). */
+  homography: number[][] | null;
+  /** Tamaño en píxeles del video al que corresponde la homografía (solo demo; en real sale del <video>). */
+  frameSize: { w: number; h: number } | null;
+  videoUrl: string | null;
+  frames: TrackingFrame[];
+  events: GameEvent[];
+  advice: Record<number, string>;
+}

@@ -1,0 +1,123 @@
+import { useMemo, useState } from "react";
+import { applyH, DISC_COLOR, ENDZONE, FIELD_L, FIELD_W, invert3, MONO, TEAM_COLOR } from "../geometry";
+import type { MatchData } from "../types";
+import { useCanvas } from "../useCanvas";
+
+const TRAIL_SEC = 0.8;
+
+interface Props {
+  data: MatchData;
+  frameIdx: number; // índice en data.frames
+  onVideo: (v: HTMLVideoElement | null) => void;
+}
+
+/** Zona 1: video con overlay de anillos de tracking y estela del disco (metros -> píxeles con H⁻¹). */
+export function VideoStage({ data, frameIdx, onVideo }: Props) {
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const [videoError, setVideoError] = useState(false);
+  const toPx = useMemo(() => (data.homography ? invert3(data.homography) : null), [data.homography]);
+
+  const ref = useCanvas((ctx, cw, ch) => {
+    const src = data.frameSize ?? (video?.videoWidth ? { w: video.videoWidth, h: video.videoHeight } : null);
+    if (!toPx || !src) return;
+    // object-contain: el video ocupa el máximo posible manteniendo proporción.
+    const k = Math.min(cw / src.w, ch / src.h);
+    const ox = (cw - src.w * k) / 2, oy = (ch - src.h * k) / 2;
+    const P = (x: number, y: number): [number, number] => {
+      const [u, v] = applyH(toPx, x, y);
+      return [ox + u * k, oy + v * k];
+    };
+
+    if (!data.videoUrl) drawSimulatedField(ctx, P);
+
+    const f = data.frames[frameIdx];
+    if (!f) return;
+
+    // Estela del disco
+    const n = Math.round(TRAIL_SEC * data.fps);
+    const pts = data.frames.slice(Math.max(0, frameIdx - n), frameIdx + 1)
+      .filter((q) => q.disc_x != null).map((q) => P(q.disc_x!, q.disc_y!));
+    for (let i = 1; i < pts.length; i++) {
+      ctx.strokeStyle = `rgba(212,255,58,${(i / pts.length) * 0.9})`;
+      ctx.lineWidth = 1 + (i / pts.length) * 3;
+      ctx.beginPath(); ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); ctx.stroke();
+    }
+
+    // Anillos en los pies, ordenados de fondo a frente
+    for (const p of [...f.players].sort((a, b) => a.y - b.y)) {
+      const [cx, cy] = P(p.x, p.y);
+      const rx = Math.max(6, Math.abs(P(p.x + 0.8, p.y)[0] - cx));
+      const color = TEAM_COLOR[p.team] ?? TEAM_COLOR["?"];
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+      if (p.has_disc) {
+        ctx.strokeStyle = DISC_COLOR;
+        ctx.shadowColor = DISC_COLOR; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx * 1.45, rx * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+      // Chip con el número sobre un tallo corto, como los gráficos de transmisión
+      const label = String(p.id);
+      ctx.font = `700 10px ${MONO}`;
+      const w = ctx.measureText(label).width + 8, top = cy - rx * 2.6;
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(cx, cy - rx * 0.38); ctx.lineTo(cx, top + 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = color; ctx.fillRect(cx - w / 2, top - 6, w, 13);
+      ctx.fillStyle = "#0b0f19"; ctx.textAlign = "center"; ctx.fillText(label, cx, top + 4); ctx.textAlign = "start";
+    }
+    if (f.disc_x != null) {
+      const [dx, dy] = P(f.disc_x, f.disc_y!);
+      ctx.fillStyle = DISC_COLOR; ctx.shadowColor = DISC_COLOR; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(dx, dy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  });
+
+  return (
+    <div className="reticle relative h-full min-h-[220px] overflow-hidden bg-[#05070d]">
+      {data.videoUrl && !videoError && (
+        <video
+          ref={(v) => { if (v !== video) { setVideo(v); onVideo(v); } }}
+          src={data.videoUrl}
+          className="absolute inset-0 h-full w-full object-contain"
+          preload="auto"
+          onError={() => setVideoError(true)}
+        />
+      )}
+      <canvas ref={ref} className="absolute inset-0 h-full w-full pointer-events-none" />
+      {!data.videoUrl && (
+        <div className="absolute left-5 top-4 flex items-center gap-2 label">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger" /> Cámara simulada · sin video
+        </div>
+      )}
+      {videoError && (
+        <div className="absolute inset-0 grid place-items-center text-sm text-muted">
+          No se encontró el archivo de video en la ruta guardada para este partido.
+        </div>
+      )}
+      {!data.homography && (
+        <div className="absolute left-3 top-3 label rounded border border-danger/40 bg-bg/80 px-2 py-1 text-danger">
+          Partido sin calibrar · overlay desactivado
+        </div>
+      )}
+    </div>
+  );
+}
+
+function drawSimulatedField(ctx: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number]) {
+  const poly = (pts: [number, number][]) => {
+    ctx.beginPath(); ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath();
+  };
+  // Pasto oscuro con franjas de 5 m en perspectiva
+  for (let m = -5, i = 0; m < FIELD_L + 5; m += 5, i++) {
+    poly([P(m, -3), P(m + 5, -3), P(m + 5, FIELD_W + 3), P(m, FIELD_W + 3)]);
+    ctx.fillStyle = i % 2 ? "#0f1d1a" : "#0d1916"; ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(226,232,240,0.45)"; ctx.lineWidth = 1.5;
+  poly([P(0, 0), P(FIELD_L, 0), P(FIELD_L, FIELD_W), P(0, FIELD_W)]); ctx.stroke();
+  for (const x of [ENDZONE, FIELD_L - ENDZONE]) {
+    ctx.beginPath(); ctx.moveTo(...P(x, 0)); ctx.lineTo(...P(x, FIELD_W)); ctx.stroke();
+  }
+}

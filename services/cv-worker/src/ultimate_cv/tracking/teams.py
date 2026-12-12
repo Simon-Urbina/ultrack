@@ -19,16 +19,28 @@ def torso_color(frame: np.ndarray, box: np.ndarray) -> np.ndarray:
     return hsv.mean(axis=0)
 
 
+def _features(hsv: np.ndarray) -> np.ndarray:
+    """HSV con el tono como ángulo: así el rojo no queda partido en dos, y en colores apagados el tono pesa poco."""
+    hsv = np.asarray(hsv, dtype=float).reshape(-1, 3)
+    angle = hsv[:, 0] * np.pi / 90
+    return np.c_[np.cos(angle) * hsv[:, 1], np.sin(angle) * hsv[:, 1], hsv[:, 2]] / 100
+
+
 class TeamClassifier:
-    """Se ajusta con muestras de los primeros frames y luego predice 'A' o 'B'."""
+    """Se ajusta con muestras de quienes están dentro de la cancha y luego dice a qué equipo se parece cada color."""
 
     def __init__(self):
-        self.km: KMeans | None = None
+        self.centers: np.ndarray | None = None
 
     def fit(self, colors: np.ndarray) -> None:
-        self.km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(colors)
+        self.centers = KMeans(n_clusters=2, n_init=10, random_state=0).fit(_features(colors)).cluster_centers_
 
-    def predict(self, colors: np.ndarray) -> list[str]:
-        if self.km is None or len(colors) == 0:
-            return ["?"] * len(colors)
-        return ["A" if c == 0 else "B" for c in self.km.predict(colors)]
+    def side(self, colors: np.ndarray) -> np.ndarray:
+        """(N,) entre 0 (equipo A) y 1 (equipo B); 0.5 mientras no se haya ajustado."""
+        if self.centers is None:
+            return np.full(len(colors), 0.5)
+        axis = self.centers[1] - self.centers[0]
+        return np.clip((_features(colors) - self.centers[0]) @ axis / (axis @ axis), -0.3, 1.3)
+
+    def label(self, side: float) -> str:
+        return "?" if self.centers is None else "A" if side < 0.5 else "B"

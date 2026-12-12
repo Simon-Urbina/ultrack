@@ -31,3 +31,11 @@ def test_pass_then_turnover_then_goal():
     sm.update(60, (70, 12), [a2, a3])
     evs = _hold(sm, 70, (90, 15), [a2, a3])
     assert [e.event_type for e in evs] == ["goal"]
+
+
+def test_cut_forgets_the_holder():
+    sm = PossessionStateMachine(fps=30)
+    a1, a2 = {"id": 1, "team": "A", "x": 30, "y": 18}, {"id": 2, "team": "A", "x": 50, "y": 10}
+    _hold(sm, 0, (30, 18), [a1, a2])
+    sm.reset()
+    assert _hold(sm, 20, (50, 10), [a1, a2]) == []

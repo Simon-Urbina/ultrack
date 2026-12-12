@@ -1,11 +1,11 @@
 """Pipeline de video por streaming: nunca carga el video completo en RAM.
 
-frames (generador) -> YOLO FP16 por lotes -> ByteTrack -> equipos HSV -> homografía
--> máquina de eventos -> COPY a PostgreSQL cada FLUSH_EVERY_FRAMES frames.
+frames (generador) -> YOLO FP16 por lotes -> homografía -> solo quienes están en la cancha -> equipos HSV
+-> seguimiento en metros -> máquina de eventos -> COPY a PostgreSQL cada FLUSH_EVERY_FRAMES frames.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import cv2
 import numpy as np
@@ -14,12 +14,13 @@ from ultimate_cv.calibration.homography import near_field, project_points, to_js
 from ultimate_cv.calibration.projector import FieldProjector
 from ultimate_cv.config import settings
 from ultimate_cv.db import connection as db
-from ultimate_cv.detectors.yolo import DISC_CLASSES, PERSON_CLASS, YoloDetector
+from ultimate_cv.detectors.yolo import DISC_CLASSES, PERSON_CLASS, Detections, YoloDetector
 from ultimate_cv.events.state_machine import PossessionStateMachine
 from ultimate_cv.tracking.teams import TeamClassifier, torso_color
 from ultimate_cv.tracking.tracker import PlayerTracker, foot_points
 
-TEAM_FIT_FRAMES = 60
+TEAM_FRAMES = 60        # repartidos por todo el video
+TEAM_MIN_SAMPLES = 20
 DISC_MARGIN_M = 20.0    # un disco en el aire se proyecta más lejos de lo que está, pero no tanto
 
 
@@ -44,6 +45,35 @@ def iter_batches(video_path: str, batch_size: int) -> Iterator[tuple[int, list[n
         cap.release()
 
 
+def people_in_field(frame: np.ndarray, det: Detections, homography: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Posición en metros y color de camiseta de quienes pisan la cancha. Fuera quedan banca y público."""
+    # Si el borde inferior corta a la persona, no se le ven los pies y la posición sería falsa.
+    boxes = det.xyxy[(det.class_id == PERSON_CLASS) & (det.xyxy[:, 3] < frame.shape[0] - 3)]
+    pos = project_points(homography, foot_points(boxes))
+    inside = near_field(pos, 0.0)
+    return pos[inside], np.array([torso_color(frame, b) for b in boxes[inside]]).reshape(-1, 3)
+
+
+def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detections]], projector: FieldProjector) -> TeamClassifier:
+    """Aprende los dos colores de camiseta antes de procesar, para saber los equipos desde el primer frame."""
+    teams, samples = TeamClassifier(), []
+    cap = cv2.VideoCapture(video_path)
+    try:
+        for k in np.linspace(0, cap.get(cv2.CAP_PROP_FRAME_COUNT) - 1, TEAM_FRAMES).astype(int):
+            homography = projector.at(int(k))
+            if homography is None:
+                continue
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(k))
+            ok, frame = cap.read()
+            if ok:
+                samples.extend(people_in_field(frame, detect([frame])[0], homography)[1])
+    finally:
+        cap.release()
+    if len(samples) >= TEAM_MIN_SAMPLES:
+        teams.fit(np.array(samples))
+    return teams
+
+
 def process_video(video_path: str, title: str, projector: FieldProjector) -> int:
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
@@ -51,8 +81,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector) -> int
 
     detector = YoloDetector()
     tracker = PlayerTracker(fps)
-    teams = TeamClassifier()
-    team_samples: list[np.ndarray] = []
+    teams = fit_teams(video_path, detector.detect_batch, projector)
     sm = PossessionStateMachine(fps=fps)
 
     with db.connect() as conn:
@@ -62,24 +91,17 @@ def process_video(video_path: str, title: str, projector: FieldProjector) -> int
             for start, frames in iter_batches(video_path, settings.batch_size):
                 for offset, (frame, det) in enumerate(zip(frames, detector.detect_batch(frames))):
                     fidx = start + offset
-                    person = det.class_id == PERSON_CLASS
-                    tracked = tracker.update(type(det)(det.xyxy[person], det.confidence[person], det.class_id[person]))
-
-                    colors = np.array([torso_color(frame, b) for b in tracked.xyxy]) if len(tracked) else np.empty((0, 3))
-                    if teams.km is None:
-                        team_samples.extend(colors)
-                        if fidx >= TEAM_FIT_FRAMES and len(team_samples) >= 20:
-                            teams.fit(np.array(team_samples))
-                    labels = teams.predict(colors)
-
+                    if projector.is_cut(fidx):
+                        tracker.reset()
+                        sm.reset()
                     homography = projector.at(fidx)
                     if homography is None:  # sin ubicar en la cancha (otra cámara, repetición): no hay metros
                         buffer.append((fidx, round(fidx / fps, 3), None, None, [], None))
                         continue
-                    pos = project_points(homography, foot_points(tracked.xyxy))
+                    pos, colors = people_in_field(frame, det, homography)
                     players = [
-                        {"id": int(t), "team": lab, "x": round(float(p[0]), 2), "y": round(float(p[1]), 2)}
-                        for t, lab, p in zip(tracked.tracker_id, labels, pos)
+                        {"id": int(t), "team": teams.label(tracker.side(t)), "x": round(float(p[0]), 2), "y": round(float(p[1]), 2)}
+                        for t, p in zip(tracker.update(fidx, pos, teams.side(colors)), pos) if t
                     ]
 
                     disc_mask = np.isin(det.class_id, DISC_CLASSES)

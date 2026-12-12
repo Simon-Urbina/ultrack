@@ -1,0 +1,40 @@
+import cv2
+import numpy as np
+
+from ultimate_cv.calibration.projector import FieldProjector
+from ultimate_cv.detectors.yolo import Detections
+from ultimate_cv.pipeline import fit_teams, people_in_field
+
+YELLOW, NAVY, RED = (0, 200, 230), (90, 30, 20), (0, 0, 220)  # BGR
+# 1 m = 10 px, con la cancha empezando en (100, 100)
+TO_FIELD = np.array([[0.1, 0, -10], [0, 0.1, -10], [0, 0, 1]])
+
+
+def _scene():
+    """Dos por equipo en la cancha, uno en la banca y otro cortado por el borde inferior."""
+    frame = np.full((480, 1200, 3), (60, 150, 170), np.uint8)
+    feet = [(300, 200, YELLOW), (700, 250, YELLOW), (400, 300, NAVY), (900, 350, NAVY), (600, 60, RED), (500, 479, RED)]
+    boxes = np.array([[x - 10, y - 50, x + 10, y] for x, y, _ in feet], dtype=np.float32)
+    for (x1, y1, x2, y2), (_, _, color) in zip(boxes.astype(int), feet):
+        cv2.rectangle(frame, (int(x1), int(max(y1, 0))), (int(x2), int(y2)), color, -1)
+    return frame, Detections(boxes, np.full(6, 0.9, np.float32), np.zeros(6, dtype=int))
+
+
+def test_only_people_on_the_field_count():
+    frame, det = _scene()
+    pos, colors = people_in_field(frame, det, TO_FIELD)
+    assert np.allclose(pos, [[20, 10], [60, 15], [30, 20], [80, 25]]) and len(colors) == 4
+    empty = Detections(np.empty((0, 4), np.float32), np.empty(0, np.float32), np.empty(0, int))
+    assert [len(v) for v in people_in_field(frame, empty, TO_FIELD)] == [0, 0]
+
+
+def test_teams_are_known_before_processing(tmp_path):
+    frame, det = _scene()
+    video = tmp_path / "v.avi"
+    out = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 30, (1200, 480))
+    for _ in range(90):
+        out.write(frame)
+    out.release()
+    teams = fit_teams(str(video), lambda frames: [det] * len(frames), FieldProjector(fixed=TO_FIELD))
+    labels = [teams.label(s) for s in teams.side(people_in_field(frame, det, TO_FIELD)[1])]
+    assert labels[0] == labels[1] != labels[2] == labels[3]

@@ -49,6 +49,10 @@ class PossessionStateMachine:
     _candidate: tuple[int, str, int] | None = None   # (track_id, team, frames_cerca)
     _release: tuple[int, tuple[float, float]] | None = None
 
+    def reset(self) -> None:
+        """En un corte no se sabe qué pasó entre las dos tomas: se olvida quién tenía el disco."""
+        self._holder = self._candidate = self._release = None
+
     def _in_attacking_endzone(self, team: str, x: float) -> bool:
         if self.attack_direction.get(team, 1) > 0:
             return x >= FIELD_LENGTH_M - ENDZONE_DEPTH_M

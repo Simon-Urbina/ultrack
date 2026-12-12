@@ -7,10 +7,10 @@ import numpy as np
 
 from ultimate_cv.config import settings
 
-# Clases COCO de los pesos preentrenados: 0 = person, 32 = sports ball (aproximación del disco
-# hasta que entrenemos pesos propios con la clase "disc").
+# Clases COCO de los pesos preentrenados: 0 = person, 29 = frisbee. La 32 (sports ball) se descartó:
+# en nuestros partidos marca sobre todo conos y balones del fondo.
 PERSON_CLASS = 0
-DISC_CLASSES = (32,)
+DISC_CLASSES = (29,)
 
 
 @dataclass

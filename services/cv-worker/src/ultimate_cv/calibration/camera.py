@@ -33,7 +33,7 @@ NEW_MAP_AFTER = 15
 OVERLAY_FREQ = 0.5      # el marcador desaparece en repeticiones y pausas
 
 
-@dataclass
+@dataclass(eq=False)
 class _Key:
     points: np.ndarray       # (N, 2)
     descriptors: np.ndarray
@@ -132,6 +132,11 @@ class CameraTracker:
         self.to_ref = self.to_ref / self.to_ref[2, 2]
         scale = np.diag([s, s, 1.0])
         return np.linalg.inv(scale) @ self.to_ref @ scale
+
+    @property
+    def key_idx(self) -> int:
+        """Cuadro clave respecto al que se ubicó el último frame; lo usa refine.key_corrections()."""
+        return -1 if self.to_ref is None else self.keys.index(self._anchor)
 
     def _flow(self, gray: np.ndarray) -> np.ndarray | None:
         p0 = cv2.goodFeaturesToTrack(self.prev, 400, 0.01, 12, mask=self.prev_mask)

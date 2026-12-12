@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 from ultimate_cv.calibration.camera import CameraTracker, overlay_mask
+from ultimate_cv.calibration.refine import key_corrections
 
 OVERLAY_SAMPLES = 30
 
@@ -33,7 +34,7 @@ tracker = CameraTracker(overlay_mask(samples))
 del samples
 cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
 
-map_ids, to_map, t0 = [], [], time.perf_counter()
+map_ids, to_map, key_ids, t0 = [], [], [], time.perf_counter()
 while True:
     ok, frame = cap.read()
     if not ok:
@@ -44,13 +45,16 @@ while True:
         to_map[-tracker.discard:] = [np.full((3, 3), np.nan)] * tracker.discard
     map_ids.append(-1 if h is None else tracker.map_id)
     to_map.append(np.full((3, 3), np.nan) if h is None else h)
+    key_ids.append(tracker.key_idx)
     if len(map_ids) % 5000 == 0:
         print(f"{len(map_ids)}/{total} frames, {len(map_ids) / (time.perf_counter() - t0):.0f} por segundo", flush=True)
-cap.release()
 if not map_ids:
     raise SystemExit("No se leyó ningún frame")
 
 ids = np.array(map_ids, dtype=np.int32)
+fixes = key_corrections(tracker, (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))))
+to_map = [h if i < 0 else fixes[k] @ h for i, k, h in zip(ids, key_ids, to_map)]
+cap.release()
 out = video.with_suffix(".camara.npz")
 np.savez_compressed(out, map_ids=ids, to_map=np.array(to_map))
 found, counts = np.unique(ids[ids >= 0], return_counts=True)

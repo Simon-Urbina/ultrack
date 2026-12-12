@@ -11,6 +11,7 @@ dependencies = [
     "ultralytics>=8.4",        # YOLO26 (detección + pose)
     "supervision>=0.25,<0.31",  # ByteTrack: la 0.31 lo eliminó
     "scikit-learn>=1.5",       # KMeans para colores de camiseta
+    "scipy>=1.13",             # ajuste global de la cámara
     "lightgbm>=4.5",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.4",

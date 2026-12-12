@@ -27,6 +27,7 @@ apps/
     analysis.ts                    Posesiones, hucks, alertas y EPV vigente
     geometry.ts                    Medidas de cancha, colores y álgebra de homografías
     usePlayback.ts                 Reloj único: manda el <video>, o un reloj propio en la demo
+    useFrames.ts                   Descarga solo los frames cercanos al punto de reproducción
     useCanvas.ts                   Canvas que se adapta al tamaño y a la densidad de pantalla
     demo.ts                        Partido sintético, para usar el dashboard sin backend
     types.ts                       Tipos, espejo de database/schema.sql
@@ -105,13 +106,13 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 |---|---|---|
 | GET | `/api/health` | Estado y si hay un video procesándose |
 | GET | `/api/matches` | Partidos, del más reciente al más antiguo |
-| GET | `/api/matches/{id}` | Un partido, con su homografía |
+| GET | `/api/matches/{id}` | Un partido, con su homografía y su último frame |
 | GET | `/api/matches/{id}/frames?start=0&end=1800` | Posiciones por frame |
 | GET | `/api/matches/{id}/events` | Eventos ordenados por frame |
 | GET | `/api/matches/{id}/advice` | Análisis ya guardados; no llama al LLM |
 | GET | `/api/matches/{id}/video` | El MP4, con soporte de `Range` para poder saltar |
 | POST | `/api/events/{id}/advice` | Análisis táctico de un evento; llama al LLM si no está en caché |
-| POST | `/api/matches/process` | Pone a procesar un video calibrado |
+| POST | `/api/matches/process` | Pone a procesar un video calibrado. Recibe `video_path`, `title` y, si se quiere, `light_team` y `dark_team` |
 
 **Frames.** Cada petición abarca como máximo 1800 números de frame a partir de `start` (30 s a 60 fps); ambos extremos se incluyen.
 
@@ -145,8 +146,8 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 | 1. Leer | `iter_batches` | Lotes de `BATCH_SIZE` frames |
 | 2. Detectar | `YoloDetector` | YOLO26s a `INFER_WIDTH` px, FP16, confianza mínima 0,25 |
 | 3. Ubicar | `FieldProjector`, `people_in_field` | Centro inferior de la caja → metros. Solo siguen quienes pisan la cancha. Si el frame no se pudo ubicar, se guarda sin posiciones |
-| 4. Equipos | `fit_teams`, `TeamClassifier` | Color HSV medio del torso sin pasto. Los dos colores se aprenden antes de empezar, con 60 frames repartidos por el video |
-| 5. Seguir | `PlayerTracker` | En metros: empareja por distancia, velocidad y color de equipo. Se reinicia en cada corte |
+| 4. Equipos | `fit_teams`, `TeamClassifier` | Color HSV medio del torso sin pasto. Los dos colores se aprenden antes de empezar, con 60 frames repartidos por el video. `A` es siempre el equipo de camiseta más clara |
+| 5. Seguir | `PlayerTracker` | En metros: empareja por distancia, velocidad y color de equipo. Se reinicia en cada corte. Quien no viste como ninguno de los dos equipos (árbitros, personal) no se guarda |
 | 6. Eventos | `PossessionStateMachine` | Ver abajo |
 | 7. Guardar | `copy_tracking_frames` | `COPY` cada `FLUSH_EVERY_FRAMES` frames |
 
@@ -243,7 +244,7 @@ erDiagram
 
 Borrar un partido borra en cascada sus frames, eventos y análisis. `status` pasa de `processing` a `done` o `error`.
 
-El pipeline todavía no rellena `throw_type`, `yards_gained_m`, `epv_before`, `epv_after`, los nombres de los equipos ni `has_disc` en `players`.
+El pipeline todavía no rellena `throw_type`, `yards_gained_m`, `epv_before` ni `epv_after`. `has_disc` solo aparece en `players` para quien tiene el disco.
 
 ## Dashboard
 
@@ -308,7 +309,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
 | `calibrar_movil.py video.mp4` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
-| `process_video.py video.mp4 --title "..."` | Pipeline completo hacia PostgreSQL |
+| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..."` | Pipeline completo hacia PostgreSQL. Los nombres de los equipos son opcionales |
 
 ## Configuración
 
@@ -345,7 +346,6 @@ Las pruebas cubren homografía, seguimiento de cámara, filtro de tomas, seguimi
 - **Cámara móvil.** El seguimiento supone una cámara que gira sin desplazarse. No sirve con drones ni con cámaras que se mueven por la banda: esas tomas quedan en mapas aparte, sin calibrar.
 - **Medidas de la cancha.** Todas se tratan como de 100 × 37 m. Las de la UFA son más grandes, así que en esos partidos las distancias salen cortas.
 - **Números de jugador.** Quien sale de la imagen más de 6 s, o reaparece tras un corte, recibe un número nuevo. Reconocerlo exige leer el dorsal.
-- **Árbitros.** Los que están dentro de la cancha se cuentan como jugadores.
+- **Árbitros.** Se excluyen por el color. Uno vestido con un color parecido al de un equipo se contaría como jugador.
 - **Disco.** Los pesos actuales son los genéricos de COCO, que rara vez ven el disco. Entrenar los propios es la fase 06.
 - **Cambio de lado.** La dirección de ataque no cambia después de cada gol.
-- **Partidos largos.** El dashboard descarga todos los frames al abrir un partido.

@@ -87,10 +87,10 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Reiniciar seguimiento y posesión en cada corte
 - [x] Excluir público y banca
 - [x] Seguir a los jugadores en metros: de 134 a 47 números distintos en 62 s
-- [ ] Excluir árbitros que están dentro de la cancha
+- [x] Excluir a los árbitros por el color de su camiseta
 - [ ] Reconocer a quien sale de la imagen y vuelve, por ejemplo leyendo el dorsal
-- [ ] Guardar los nombres de los equipos y quién tiene el disco
-- [ ] Cargar los frames por partes en partidos largos
+- [x] Guardar los nombres de los equipos y quién tiene el disco
+- [x] Cargar los frames por partes en partidos largos
 
 ## ⏳ Por hacer
 

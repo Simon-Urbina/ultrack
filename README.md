@@ -143,7 +143,7 @@ uv run python services/cv-worker/scripts/calibrar_movil.py ruta/partido.mp4
 Con cámara fija y las cuatro esquinas visibles basta `calibrate.py` en lugar de esos dos pasos.
 
 ```powershell
-uv run python services/cv-worker/scripts/process_video.py ruta/partido.mp4 --title "Mi partido"
+uv run python services/cv-worker/scripts/process_video.py ruta/partido.mp4 --title "Mi partido" --claro "Equipo de camiseta clara" --oscuro "Equipo de camiseta oscura"
 ```
 
 </details>

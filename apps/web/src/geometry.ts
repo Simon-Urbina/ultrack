@@ -3,9 +3,12 @@ export const FIELD_W = 37;
 export const ENDZONE = 18;
 export const HUCK_MIN_M = 25;
 
-export const TEAM_COLOR = { A: "#5EEAD4", B: "#FB7185", "?": "#64748B" } as const;
-export const DISC_COLOR = "#D4FF3A";
-export const MONO = "'JetBrains Mono Variable', Consolas, monospace";
+// Los mismos valores que index.css: el canvas no lee variables CSS.
+export const TEAM_COLOR = { A: "#6FD8FF", B: "#FFC145", "?": "#8B7FA6" } as const;
+export const TEAM_RGB = { A: "111,216,255", B: "255,193,69" } as const;
+export const DISC_COLOR = "#FF3EA5";
+export const DISC_RGB = "255,62,165";
+export const INK = "#150C22";
 export const DISPLAY = "'Barlow Condensed', 'Arial Narrow', sans-serif";
 
 export type Mat3 = number[][];
@@ -50,8 +53,11 @@ export function homographyFrom4(src: [number, number][], dst: [number, number][]
   return [[s[0], s[1], s[2]], [s[3], s[4], s[5]], [s[6], s[7], 1]];
 }
 
+/** Minutos y segundos, como en un reproductor: 4:07 */
 export function fmtClock(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec - m * 60;
-  return `${String(m).padStart(2, "0")}:${s.toFixed(2).padStart(5, "0")}`;
+  const s = Math.floor(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+export const fmtNum = (v: number, decimals = 0) =>
+  v.toLocaleString("es", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });

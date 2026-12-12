@@ -114,12 +114,12 @@ export function buildDemo(): MatchData {
 
   const huckA = events.find((e) => e.thrower_track_id === 3)!;
   const turn = events.find((e) => e.event_type === "turnover")!;
-  const f2 = (v: number | null) => (v ?? 0).toFixed(2).replace(".", ",");
+  const pc = (v: number | null) => `${((v ?? 0) * 100).toFixed(0)} %`;
   const advice: Record<number, string> = {
     [huckA.id]:
-      `Huck de ${huckA.distance_meters!.toFixed(0)} m con el defensor del receptor a 1,8 m. El EPV sube de ${f2(huckA.epv_before)} a ${f2(huckA.epv_after)}: buena decisión. El stack quedó cargado del lado del forehand; abrir el carril del backhand habría dado una segunda opción profunda.`,
+      `Huck de ${huckA.distance_meters!.toFixed(0)} m con el defensor del receptor a 1,8 m. La probabilidad de gol sube de ${pc(huckA.epv_before)} a ${pc(huckA.epv_after)}: buena decisión. El stack quedó cargado del lado del forehand; abrir el carril del backhand habría dado una segunda opción profunda.`,
     [turn.id]:
-      `Hammer forzado a ${(FIELD_L - turn.dest_x!).toFixed(0)} m de la línea de fondo con 3 defensores en el carril. EPV perdido: ${f2(turn.epv_before)}. Con el handler libre a 6 m (#1), el swing al centro conservaba la posesión con un EPV parecido.`,
+      `Hammer forzado a ${(FIELD_L - turn.dest_x!).toFixed(0)} m de la línea de fondo con 3 defensores en el carril. Se pierde una probabilidad de gol de ${pc(turn.epv_before)}. Con el handler libre a 6 m (#1), el swing al centro conservaba la posesión con una probabilidad parecida.`,
   };
 
   // Cámara lateral elevada simulada (1280x720): esquinas de la cancha en píxeles.
@@ -127,7 +127,7 @@ export function buildDemo(): MatchData {
   const m: Pt[] = [[0, 0], [FIELD_L, 0], [FIELD_L, FIELD_W], [0, FIELD_W]];
 
   return {
-    id: "demo", title: "Demo · Final Mixto (sintético)", fps: FPS, durationSec,
+    id: "demo", title: "Partido de ejemplo", fps: FPS, durationSec,
     teamA: "Cóndores", teamB: "Jaguares",
     homography: homographyFrom4(px, m), frameSize: { w: 1280, h: 720 }, videoUrl: null,
     frames, events, advice,

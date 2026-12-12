@@ -1,6 +1,6 @@
-import { useMemo, useRef, type ReactNode } from "react";
-import { isAlert, isHuck, possessions } from "../analysis";
-import { fmtClock } from "../geometry";
+import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { EVENT_LABEL, isHuck, possessions } from "../analysis";
+import { fmtClock, TEAM_RGB } from "../geometry";
 import type { GameEvent, MatchData } from "../types";
 
 interface Props {
@@ -11,112 +11,83 @@ interface Props {
   onSelect: (e: GameEvent) => void;
 }
 
-/** Zona 3: timeline multi-carril (Posesiones, Hucks, Turnovers, Alertas IA). Clic o arrastre para navegar. */
+/** Barra de reproducción del partido: quién tuvo el disco en cada momento y las jugadas clave. Clic o arrastre para moverse. */
 export function Timeline({ data, time, selectedId, onSeek, onSelect }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const dur = Math.max(data.durationSec, 1);
-  const pct = (frame: number) => `${((frame / data.fps) / dur) * 100}%`;
-  const poss = useMemo(() => possessions(data.events), [data.events]);
-  const hucks = useMemo(() => data.events.filter(isHuck), [data.events]);
-  const turns = useMemo(() => data.events.filter((e) => e.event_type === "turnover"), [data.events]);
-  const alerts = useMemo(() => data.events.filter((e) => isAlert(e, data)), [data]);
-  const step = [5, 15, 60, 300].find((s) => dur / s <= 15) ?? 600; // unas 15 marcas como mucho, para que no se pisen
 
   const seekFromPointer = (clientX: number) => {
     const r = track.current!.getBoundingClientRect();
     onSeek(((clientX - r.left) / r.width) * dur);
   };
 
-  const lanes: { name: string; key: string; count: number; body: ReactNode }[] = [
-    {
-      name: "Posesiones", key: "linear-gradient(90deg,var(--color-team-a) 50%,var(--color-team-b) 50%)", count: poss.length,
-      body: poss.map((p, i) => (
-        <div key={i} className="absolute top-1.5 bottom-1.5 rounded-sm border-l-2 px-1.5 text-[10px] leading-[22px] num truncate"
-          style={{ left: pct(p.startFrame), width: `calc(${pct(p.endFrame - p.startFrame)} - 2px)`,
-            background: p.team === "A" ? "rgba(94,234,212,0.13)" : "rgba(251,113,133,0.13)",
-            borderColor: p.team === "A" ? "var(--color-team-a)" : "var(--color-team-b)" }}
-          title={`${p.team === "A" ? data.teamA : data.teamB}: ${p.passes} pases, ${p.outcome === "goal" ? "gol" : p.outcome === "turnover" ? "turnover" : "en curso"}`}>
-          {p.passes}P {p.outcome === "goal" ? "· GOL" : p.outcome === "turnover" ? "· TO" : ""}
-        </div>
-      )),
-    },
-    {
-      name: "Hucks >25 m", key: "var(--color-volt)", count: hucks.length,
-      body: hucks.map((e) => (
-        <Item key={e.id} e={e} sel={selectedId === e.id} onSelect={onSelect} left={pct(e.start_frame)}
-          width={pct(Math.max(e.end_frame - e.start_frame, data.fps * 0.4))} className="bg-volt text-bg font-semibold">
-          {e.distance_meters?.toFixed(0)} m
-        </Item>
-      )),
-    },
-    {
-      name: "Turnovers", key: "var(--color-danger)", count: turns.length,
-      body: turns.map((e) => (
-        <Marker key={e.id} e={e} sel={selectedId === e.id} onSelect={onSelect} left={pct(e.end_frame)} className="bg-danger" />
-      )),
-    },
-    {
-      name: "Alertas IA", key: "var(--color-alert)", count: alerts.length,
-      body: alerts.map((e) => (
-        <Marker key={e.id} e={e} sel={selectedId === e.id} onSelect={onSelect} left={pct(e.start_frame)}
-          className={e.id in data.advice ? "bg-alert rotate-45 rounded-none" : "border-2 border-alert rotate-45 rounded-none"} />
-      )),
-    },
-  ];
-
   return (
-    <div className="flex h-full flex-col select-none">
-      <div className="grid grid-cols-[132px_1fr] border-b border-line">
-        <div className="label px-3 py-1.5">Línea de tiempo</div>
-        <div className="relative h-6">
-          {Array.from({ length: Math.floor(dur / step) + 1 }, (_, i) => (
-            <span key={i} className={`absolute top-1 num text-[10px] text-muted ${i ? "-translate-x-1/2" : "pl-1"}`} style={{ left: `${((i * step) / dur) * 100}%` }}>
-              {fmtClock(i * step).slice(0, 5)}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="relative flex-1">
-        {lanes.map((l) => (
-          <div key={l.name} className="grid grid-cols-[132px_1fr] border-b border-line/70 last:border-b-0">
-            <div className="flex items-center justify-between px-3">
-              <span className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: l.key }} />
-                <span className="display text-[13px] font-semibold uppercase tracking-wide text-gray-300">{l.name}</span>
-              </span>
-              <span className="num text-[11px] text-muted">{l.count}</span>
-            </div>
-            <div className="relative h-[34px] bg-[repeating-linear-gradient(90deg,transparent_0,transparent_calc(10%-1px),rgba(31,41,55,0.6)_calc(10%-1px),rgba(31,41,55,0.6)_10%)]">{l.body}</div>
-          </div>
-        ))}
-        {/* Capa de navegación + playhead sobre los carriles */}
-        <div className="absolute inset-y-0 left-[132px] right-0">
-          <div ref={track} className="absolute inset-0 cursor-col-resize"
-            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seekFromPointer(e.clientX); }}
-            onPointerMove={(e) => { if (e.buttons === 1) seekFromPointer(e.clientX); }} />
-          <div className="pointer-events-none absolute inset-y-0 w-px bg-volt shadow-[0_0_8px_#d4ff3a]" style={{ left: `${(time / dur) * 100}%` }}>
-            <div className="absolute -top-1 -left-[4px] h-2 w-[9px] bg-volt [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-          </div>
-        </div>
+    <div className="relative select-none">
+      <div ref={track} role="slider" tabIndex={0} aria-label="Momento del partido" aria-valuemin={0} aria-valuemax={Math.round(dur)}
+        aria-valuenow={Math.round(time)} aria-valuetext={fmtClock(time)}
+        className="absolute inset-0 cursor-pointer touch-none"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seekFromPointer(e.clientX); }}
+        onPointerMove={(e) => { if (e.buttons === 1) seekFromPointer(e.clientX); }} />
+      <Marks data={data} dur={dur} selectedId={selectedId} onSelect={onSelect} />
+      <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-neon shadow-[0_0_12px_var(--color-neon)]" style={{ left: `${(time / dur) * 100}%` }}>
+        <div className="absolute -top-1.5 left-1/2 h-3 w-5 -translate-x-1/2 -rotate-12 rounded-[50%] bg-neon" />
       </div>
     </div>
   );
 }
 
-type ItemProps = { e: GameEvent; sel: boolean; onSelect: (e: GameEvent) => void; left: string; className: string };
+/** Aparte y memorizado: solo el cursor cambia 60 veces por segundo. */
+const Marks = memo(function Marks({ data, dur, selectedId, onSelect }: { data: MatchData; dur: number; selectedId: number | null; onSelect: (e: GameEvent) => void }) {
+  const pct = (frame: number) => `${((frame / data.fps) / dur) * 100}%`;
+  const poss = useMemo(() => possessions(data.events), [data.events]);
+  const step = [5, 15, 60, 300].find((s) => dur / s <= 15) ?? 600; // unas 15 marcas como mucho, para que no se pisen
 
-function Item({ e, sel, onSelect, left, width, className, children }: ItemProps & { width: string; children: ReactNode }) {
   return (
-    <button type="button" onClick={() => onSelect(e)} style={{ left, width }}
-      className={`absolute z-10 top-1.5 bottom-1.5 rounded-sm px-1 text-[10px] num truncate ${className} ${sel ? "ring-2 ring-volt" : ""}`}>
-      {children}
-    </button>
+    <div className="pointer-events-none relative">
+      <div className="relative h-8 overflow-hidden rounded-md bg-raise">
+        {poss.map((p, i) => (
+          <div key={i} className="absolute inset-y-0 truncate border-l-2 px-1.5 text-[12px] leading-8"
+            style={{ left: pct(p.startFrame), width: pct(p.endFrame - p.startFrame),
+              background: `rgba(${TEAM_RGB[p.team]},0.3)`, borderColor: `rgb(${TEAM_RGB[p.team]})` }}>
+            {p.team === "A" ? data.teamA : data.teamB}, {p.passes} {p.passes === 1 ? "pase" : "pases"}
+          </div>
+        ))}
+      </div>
+      <div className="relative h-7">
+        {data.events.filter((e) => isHuck(e) || e.event_type === "turnover" || e.event_type === "goal").map((e) => {
+          const label = isHuck(e) ? "Huck" : EVENT_LABEL[e.event_type];
+          return (
+            <button key={e.id} type="button" onClick={() => onSelect(e)} title={label} aria-label={`${label} en ${fmtClock(e.start_frame / data.fps)}`}
+              className={`pointer-events-auto absolute top-0.5 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full ${selectedId === e.id ? "bg-line" : "hover:bg-line"}`}
+              style={{ left: pct(e.event_type === "turnover" ? e.end_frame : e.start_frame) }}>
+              <EventIcon e={e} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="relative h-4 text-[11px] text-muted">
+        {Array.from({ length: Math.floor(dur / step) + 1 }, (_, i) => i * step).filter((t) => t / dur < 0.98).map((t) => (
+          <span key={t} className={`absolute max-md:even:hidden ${t ? "-translate-x-1/2" : ""}`} style={{ left: `${(t / dur) * 100}%` }}>{fmtClock(t)}</span>
+        ))}
+      </div>
+    </div>
   );
+});
+
+/** Cada tipo de jugada tiene su forma, para no depender solo del color. */
+export function EventIcon({ e }: { e: GameEvent }) {
+  if (e.event_type === "goal") return <Icon kind="goal" style={{ color: e.team ? `rgb(${TEAM_RGB[e.team]})` : undefined }} />;
+  if (e.event_type === "turnover") return <Icon kind="turnover" />;
+  return <Icon kind={isHuck(e) ? "huck" : "pass"} />;
 }
 
-function Marker({ e, sel, onSelect, left, className }: ItemProps) {
-  return (
-    <button type="button" onClick={() => onSelect(e)} style={{ left }} aria-label={`Evento ${e.id}`}
-      className={`absolute z-10 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${className} ${sel ? "ring-2 ring-volt ring-offset-1 ring-offset-bg" : ""}`} />
-  );
-}
+const SHAPES: Record<"goal" | "turnover" | "huck" | "pass", ReactNode> = {
+  goal: <path d="M4 2v12M4 2.5h9l-2.5 3L13 8.5H4" fill="currentColor" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />,
+  turnover: <path d="m3.5 3.5 9 9m0-9-9 9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />,
+  huck: <ellipse cx="8" cy="8" rx="6.5" ry="3.4" transform="rotate(-18 8 8)" fill="var(--color-neon)" />,
+  pass: <ellipse cx="8" cy="8" rx="5" ry="2.6" transform="rotate(-18 8 8)" fill="none" stroke="var(--color-muted)" strokeWidth="1.6" />,
+};
+
+export const Icon = ({ kind, style }: { kind: keyof typeof SHAPES; style?: CSSProperties }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" style={style} aria-hidden>{SHAPES[kind]}</svg>
+);

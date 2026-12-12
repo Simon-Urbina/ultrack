@@ -1,4 +1,4 @@
-import { DISC_COLOR, DISPLAY, ENDZONE, FIELD_L, FIELD_W, HUCK_MIN_M, MONO, TEAM_COLOR } from "../geometry";
+import { DISC_COLOR, DISC_RGB, DISPLAY, ENDZONE, FIELD_L, FIELD_W, HUCK_MIN_M, INK, TEAM_COLOR, TEAM_RGB } from "../geometry";
 import type { GameEvent, MatchData, TrackingFrame } from "../types";
 import { useCanvas } from "../useCanvas";
 
@@ -8,25 +8,25 @@ const STRIPE_M = 5; // franjas de corte de pasto, como en un estadio
 /** Zona 2: pizarra táctica 100 x 37 m con jugadores y trayectorias de pase recientes. */
 export function TacticalBoard({ data, frame }: { data: MatchData; frame: TrackingFrame | undefined }) {
   const ref = useCanvas((ctx, cw, ch) => {
-    const pad = 24;
+    const pad = 14;
     const k = Math.min((cw - pad * 2) / FIELD_L, (ch - pad * 2 - 16) / FIELD_W);
     const ox = (cw - FIELD_L * k) / 2, oy = (ch - 16 - FIELD_W * k) / 2;
     const X = (m: number) => ox + m * k, Y = (m: number) => oy + m * k;
 
-    // Pasto: franjas alternas casi negras
+    // Pasto: franjas alternas
     for (let m = 0, i = 0; m < FIELD_L; m += STRIPE_M, i++) {
-      ctx.fillStyle = i % 2 ? "#0e1626" : "#0c1322";
+      ctx.fillStyle = i % 2 ? "#281A40" : "#241739";
       ctx.fillRect(X(m), Y(0), STRIPE_M * k + 0.5, FIELD_W * k);
     }
     // Endzones con el tinte del equipo que defiende cada una (A defiende la izquierda)
     const tint = (x0: number, rgb: string) => {
       const g = ctx.createLinearGradient(X(x0), 0, X(x0 + ENDZONE), 0);
-      g.addColorStop(x0 === 0 ? 0 : 1, `rgba(${rgb},0.12)`); g.addColorStop(x0 === 0 ? 1 : 0, `rgba(${rgb},0.02)`);
+      g.addColorStop(x0 === 0 ? 0 : 1, `rgba(${rgb},0.28)`); g.addColorStop(x0 === 0 ? 1 : 0, `rgba(${rgb},0.06)`);
       ctx.fillStyle = g; ctx.fillRect(X(x0), Y(0), ENDZONE * k, FIELD_W * k);
     };
-    tint(0, "94,234,212"); tint(FIELD_L - ENDZONE, "251,113,133");
+    tint(0, TEAM_RGB.A); tint(FIELD_L - ENDZONE, TEAM_RGB.B);
 
-    ctx.strokeStyle = "rgba(148,163,184,0.55)"; ctx.lineWidth = 1.25;
+    ctx.strokeStyle = "rgba(243,238,251,0.45)"; ctx.lineWidth = 1.25;
     ctx.strokeRect(X(0), Y(0), FIELD_L * k, FIELD_W * k);
     for (const m of [ENDZONE, FIELD_L - ENDZONE]) {
       ctx.beginPath(); ctx.moveTo(X(m), Y(0)); ctx.lineTo(X(m), Y(FIELD_W)); ctx.stroke();
@@ -35,12 +35,12 @@ export function TacticalBoard({ data, frame }: { data: MatchData; frame: Trackin
       ctx.beginPath(); ctx.moveTo(X(m) - 3, Y(FIELD_W / 2) - 3); ctx.lineTo(X(m) + 3, Y(FIELD_W / 2) + 3);
       ctx.moveTo(X(m) + 3, Y(FIELD_W / 2) - 3); ctx.lineTo(X(m) - 3, Y(FIELD_W / 2) + 3); ctx.stroke();
     }
-    ctx.font = `500 10px ${MONO}`; ctx.fillStyle = "#4b5563"; ctx.textAlign = "center";
-    for (let m = 0; m <= FIELD_L; m += 10) ctx.fillText(String(m), X(m), Y(FIELD_W) + 14);
-    ctx.font = `600 13px ${DISPLAY}`; ctx.fillStyle = "rgba(156,163,175,0.35)";
+    ctx.font = `500 12px ${DISPLAY}`; ctx.fillStyle = "#A99CC4"; ctx.textAlign = "center";
+    for (let m = 0; m <= FIELD_L; m += 20) ctx.fillText(m ? `${m} m` : "0", X(m), Y(FIELD_W) + 14);
+    ctx.font = `600 15px ${DISPLAY}`; ctx.fillStyle = "rgba(243,238,251,0.6)";
     for (const [cx, name] of [[ENDZONE / 2, data.teamA], [FIELD_L - ENDZONE / 2, data.teamB]] as const) {
       ctx.save(); ctx.translate(X(cx), Y(FIELD_W / 2)); ctx.rotate(-Math.PI / 2);
-      ctx.fillText(name.toUpperCase(), 0, 4); ctx.restore();
+      ctx.fillText(name, 0, 4); ctx.restore();
     }
     ctx.textAlign = "start";
 
@@ -58,20 +58,20 @@ export function TacticalBoard({ data, frame }: { data: MatchData; frame: Trackin
 
     for (const p of [...frame.players].sort((a, b) => Number(!!a.has_disc) - Number(!!b.has_disc))) {
       const color = TEAM_COLOR[p.team] ?? TEAM_COLOR["?"];
-      const r = Math.max(5.5, k * 1.0);
+      const r = Math.max(7, k * 1.25);
       const [px, py] = [X(p.x), Y(p.y)];
       if (p.has_disc) {
         ctx.strokeStyle = DISC_COLOR; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.arc(px, py, r + 5, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
-      ctx.fillStyle = "#0b0f19";
+      ctx.fillStyle = INK;
       ctx.beginPath(); ctx.arc(px, py, r + 1.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = color;
       ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
       const label = String(p.id);
-      const fs = Math.max(7, (r * 2.1) / Math.max(2, label.length + 0.4));
-      ctx.fillStyle = "#0b0f19"; ctx.textAlign = "center";
-      ctx.font = `700 ${fs}px ${MONO}`;
+      const fs = Math.max(7, (r * 3) / Math.max(2, label.length));
+      ctx.fillStyle = INK; ctx.textAlign = "center";
+      ctx.font = `700 ${fs}px ${DISPLAY}`;
       ctx.fillText(label, px, py + fs * 0.36);
       ctx.textAlign = "start";
     }
@@ -82,14 +82,14 @@ export function TacticalBoard({ data, frame }: { data: MatchData; frame: Trackin
     }
   });
 
-  return <div className="relative h-full min-h-[200px]"><canvas ref={ref} className="absolute inset-0 h-full w-full" /></div>;
+  return <div className="relative h-full"><canvas ref={ref} className="absolute inset-0 h-full w-full" /></div>;
 }
 
 /** Trayectoria curva (el disco planea): arco cuadrático, sólido si se completó, trazándose si está en vuelo. */
 function drawFlight(ctx: CanvasRenderingContext2D, e: GameEvent, X: (m: number) => number, Y: (m: number) => number, alpha: number, progress: number) {
   const huck = (e.distance_meters ?? 0) >= HUCK_MIN_M;
   const turnover = e.event_type === "turnover";
-  const rgb = turnover ? "244,63,94" : huck ? "212,255,58" : "226,232,240";
+  const rgb = turnover ? "243,238,251" : DISC_RGB;
   const [x1, y1, x2, y2] = [X(e.origin_x!), Y(e.origin_y!), X(e.dest_x!), Y(e.dest_y!)];
   const len = Math.hypot(x2 - x1, y2 - y1);
   const a = Math.atan2(y2 - y1, x2 - x1);
@@ -119,14 +119,14 @@ function drawFlight(ctx: CanvasRenderingContext2D, e: GameEvent, X: (m: number) 
     }
   }
   if (huck || turnover) {
-    const label = turnover ? "TURNOVER" : `HUCK ${e.distance_meters!.toFixed(0)} M`;
+    const label = turnover ? "Turnover" : `Huck de ${e.distance_meters!.toFixed(0)} m`;
     const [mx, my] = q(progress < 1 ? progress : 0.5); // en vuelo la etiqueta acompaña la punta
-    ctx.font = `700 12px ${DISPLAY}`;
+    ctx.font = `700 14px ${DISPLAY}`;
     const w = ctx.measureText(label).width + 10;
     const lx = mx + Math.sin(a) * 12, ly = my - Math.cos(a) * 12;
     ctx.fillStyle = `rgba(${rgb},${alpha})`;
     ctx.fillRect(lx - w / 2, ly - 8, w, 16);
-    ctx.fillStyle = "#0b0f19"; ctx.textAlign = "center";
+    ctx.fillStyle = INK; ctx.textAlign = "center";
     ctx.fillText(label, lx, ly + 4); ctx.textAlign = "start";
   }
 }

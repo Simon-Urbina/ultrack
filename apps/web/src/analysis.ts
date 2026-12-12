@@ -47,7 +47,7 @@ export function epvAt(events: GameEvent[], frame: number): { value: number | nul
 }
 
 export const THROW_LABEL: Record<string, string> = {
-  backhand: "Backhand", forehand: "Forehand / Flick", hammer: "Hammer", scoober: "Scoober", pull: "Pull",
+  backhand: "Backhand", forehand: "Forehand", hammer: "Hammer", scoober: "Scoober", pull: "Pull",
 };
 export const EVENT_LABEL: Record<GameEvent["event_type"], string> = {
   pass: "Pase", turnover: "Turnover", goal: "Gol", pull: "Pull",

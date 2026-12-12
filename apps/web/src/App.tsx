@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { epvAt, eventAt } from "./analysis";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { epvAt, eventAt, isHuck } from "./analysis";
 import { health, listMatches, loadMatch } from "./api";
-import { AdvisorPanel } from "./components/AdvisorPanel";
+import { PlayList } from "./components/PlayList";
 import { TacticalBoard } from "./components/TacticalBoard";
-import { Timeline } from "./components/Timeline";
+import { Icon, Timeline } from "./components/Timeline";
 import { VideoStage } from "./components/VideoStage";
 import { Wordmark } from "./components/Logo";
 import { buildDemo } from "./demo";
-import { fmtClock, HUCK_MIN_M } from "./geometry";
+import { fmtClock, fmtNum, HUCK_MIN_M } from "./geometry";
 import type { GameEvent, MatchData, MatchSummary } from "./types";
 import { useFrames } from "./useFrames";
 import { usePlayback } from "./usePlayback";
@@ -23,13 +23,18 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
 
+  const [tab, setTab] = useState<"plays" | "stats">("plays");
+
   useEffect(() => {
-    health().then(() => { setApiOnline(true); return listMatches().then(setMatches); }).catch(() => setApiOnline(false));
+    health().then(() => { setApiOnline(true); return listMatches(); }).then((all) => {
+      setMatches(all);
+      const latest = all.find((m) => m.status === "done"); // vienen del más reciente al más antiguo
+      if (latest) setSource(latest.id);
+    }).catch(() => setApiOnline(false));
   }, []);
 
   useEffect(() => {
     setLoadError(null);
-    setVideo(null);
     if (source === "demo") { setMatch(demo); return; }
     loadMatch(source).then(setMatch).catch((e) => { setLoadError(String(e.message ?? e)); setSource("demo"); });
   }, [source, demo]);
@@ -40,7 +45,7 @@ export default function App() {
   const frame = data.frames[frameIdx];
   const curFrame = frame?.frame_idx ?? Math.round(pb.time * data.fps);
   const event = eventAt(data.events, curFrame);
-  const epv = epvAt(data.events, curFrame);
+  const possession = epvAt(data.events, curFrame).team;
 
   // ?t=12.5 en la URL abre el partido en ese segundo (para compartir una jugada).
   const { seek } = pb;
@@ -55,67 +60,94 @@ export default function App() {
     return g;
   }, [data.events, curFrame]);
 
-  const select = (e: GameEvent) => pb.seek((e.start_frame + 0.5) / data.fps);
+  const select = useCallback((e: GameEvent) => seek((e.start_frame + 0.5) / match.fps), [seek, match.fps]);
+  const saveAdvice = useCallback((id: number, text: string) => setMatch((d) => ({ ...d, advice: { ...d.advice, [id]: text } })), []);
+  const step = (dir: 1 | -1) => {
+    // Medio segundo de margen: «anterior» justo al empezar una jugada va a la de antes, no a la misma.
+    const next = dir > 0 ? data.events.find((e) => e.start_frame > curFrame)
+      : data.events.filter((e) => e.start_frame < curFrame - data.fps / 2).at(-1);
+    if (next) select(next);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (e.code === "Space") { e.preventDefault(); pb.toggle(); }
+      if (e.target instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); pb.toggle(); }
       if (e.code === "ArrowLeft") pb.seek(pb.time - (e.shiftKey ? 1 / data.fps : 5));
       if (e.code === "ArrowRight") pb.seek(pb.time + (e.shiftKey ? 1 / data.fps : 5));
+      if (e.code === "KeyN") step(1);
+      if (e.code === "KeyP") step(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pb, data.fps]);
+  });
 
   return (
-    <div className="flex h-full flex-col bg-bg">
-      <header className="flex h-14 shrink-0 items-center gap-5 border-b border-line bg-panel px-4">
+    <div className="flex min-h-full flex-col xl:h-full">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <Wordmark />
-        <div className="h-6 w-px bg-line" />
-        <select value={String(source)} onChange={(e) => setSource(e.target.value === "demo" ? "demo" : Number(e.target.value))}
-          aria-label="Partido"
-          className="max-w-[260px] rounded-md border border-line bg-bg px-2.5 py-1.5 text-[12px] text-gray-200 hover:border-gray-600">
-          <option value="demo">{demo.title}</option>
-          {matches.map((m) => <option key={m.id} value={m.id} disabled={m.status !== "done"}>{m.title} ({m.status})</option>)}
-        </select>
-        <ScoreBug teamA={data.teamA} teamB={data.teamB} goals={goals} possession={epv.team} />
-        {loadError && <span className="text-[12px] text-danger">No se pudo cargar el partido: {loadError}</span>}
-        <div className="ml-auto flex items-center gap-2">
-          <Telemetry k="TC" v={fmtClock(pb.time)} />
-          <Telemetry k="FRAME" v={String(curFrame).padStart(6, "0")} />
-          <Telemetry k="FPS" v={data.fps.toFixed(0)} />
-          <span className="ml-2 flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] text-gray-400">
-            <span className={`h-1.5 w-1.5 rounded-full ${apiOnline ? "bg-volt shadow-[0_0_6px_#d4ff3a]" : apiOnline === false ? "bg-danger" : "bg-gray-500"}`} />
-            {apiOnline ? "API local" : apiOnline === false ? "API desconectada" : "API …"}
-          </span>
-        </div>
+        <ScoreBug data={data} goals={goals} possession={possession} />
+        <label className="flex min-w-0 items-center gap-2 text-[14px] text-muted xl:ml-auto">
+          Partido
+          <select value={String(source)} onChange={(e) => setSource(e.target.value === "demo" ? "demo" : Number(e.target.value))}
+            className="min-w-0 max-w-[380px] flex-1 rounded-md border border-line bg-panel px-3 py-2 text-text hover:border-muted">
+            {matches.map((m) => (
+              <option key={m.id} value={m.id} disabled={m.status !== "done"}>{m.title}{STATUS[m.status] ?? ""}</option>
+            ))}
+            <option value="demo">{demo.title}</option>
+          </select>
+        </label>
+        <Shortcuts />
       </header>
+      {(loadError || apiOnline === false) && (
+        <p role="alert" className="mx-4 mb-3 rounded-md bg-raise px-4 py-2 text-[14px]">
+          {loadError ? `No se pudo cargar el partido: ${loadError}`
+            : "Estás viendo un partido de ejemplo. Para abrir los tuyos, inicia la API y recarga la página."}
+        </p>
+      )}
 
-      <main className="grid min-h-0 flex-1 gap-px overflow-y-auto bg-line xl:overflow-hidden xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_340px] xl:grid-rows-[minmax(0,1fr)_auto]">
-        <Panel title="Video · tracking" meta={data.videoUrl ? "overlay H⁻¹" : "cámara simulada"} accent>
-          <div className="flex h-full flex-col">
-            <div className="min-h-0 flex-1"><VideoStage data={data} frameIdx={frameIdx} onVideo={setVideo} /></div>
-            <Transport pb={pb} duration={data.durationSec} />
-          </div>
-        </Panel>
-        <Panel title="Pizarra táctica · 100 × 37 m" meta={`${frame?.players.length ?? 0} jugadores`}>
-          <div className="flex h-full flex-col">
-            <div className="min-h-0 flex-1"><TacticalBoard data={data} frame={frame} /></div>
-            <TeamStats data={data} curFrame={curFrame} />
-          </div>
-        </Panel>
-        <div className="min-h-0 bg-panel xl:row-span-2 xl:row-start-1 xl:col-start-3">
-          <AdvisorPanel data={data} epv={epv} event={event} onSelect={select}
-            onAdvice={(id, text) => setMatch((d) => ({ ...d, advice: { ...d.advice, [id]: text } }))} />
-        </div>
-        <div className="bg-panel xl:col-span-2 h-[190px]">
-          <Timeline data={data} time={pb.time} selectedId={event?.id ?? null} onSeek={pb.seek} onSelect={select} />
+      <main className="grid min-h-0 flex-1 gap-3 px-4 pb-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(400px,1fr)] xl:grid-rows-[minmax(0,1fr)_auto]">
+        <section aria-label="Video" className="aspect-video min-h-0 overflow-hidden rounded-xl xl:aspect-auto">
+          <VideoStage data={data} frameIdx={frameIdx} onVideo={setVideo} />
+        </section>
+
+        <section aria-label="Reproducción" className="min-w-0 rounded-xl bg-panel px-4 pb-2 pt-3 xl:col-span-2 xl:row-start-2">
+          <Transport pb={pb} duration={data.durationSec} onStep={step} />
+          <Timeline data={data} time={pb.time} selectedId={event?.id ?? null} onSeek={seek} onSelect={select} />
+        </section>
+
+        <div className="flex min-h-0 min-w-0 flex-col gap-3 xl:col-start-2 xl:row-start-1">
+          <section aria-label="Cancha desde arriba" className="rounded-xl bg-panel px-2 pb-2 pt-3">
+            <div className="flex flex-wrap items-baseline gap-x-4 px-2 text-[13px] text-muted">
+              <h2 className="mr-auto font-display text-[18px] font-semibold text-text">Cancha desde arriba</h2>
+              <Key color="var(--color-team-a)" name={data.teamA} />
+              <Key color="var(--color-team-b)" name={data.teamB} />
+              <Key color="var(--color-neon)" name="Disco" />
+            </div>
+            <div className="aspect-[100/45]"><TacticalBoard data={data} frame={frame} /></div>
+          </section>
+
+          <section aria-label="Jugadas y estadísticas" className="flex h-[480px] min-h-0 flex-col rounded-xl bg-panel xl:h-auto xl:flex-1">
+            <div className="flex gap-5 px-4 pb-3 pt-3">
+              {([["plays", "Jugadas"], ["stats", "Estadísticas"]] as const).map(([id, name]) => (
+                <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
+                  className={`border-b-2 pb-0.5 font-display text-[18px] font-semibold ${tab === id ? "border-neon" : "border-transparent text-muted hover:text-text"}`}>
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1">
+              {tab === "plays" ? <PlayList data={data} current={event} onSelect={select} onAdvice={saveAdvice} />
+                : <TeamStats data={data} curFrame={curFrame} />}
+            </div>
+          </section>
         </div>
       </main>
     </div>
   );
 }
+
+const STATUS: Record<string, string> = { pending: " (en espera)", processing: " (procesando)", error: " (falló)" };
 
 /** Índice del último frame con frame_idx <= t·fps (búsqueda binaria; los frames vienen ordenados).
  *  -1 si ese tramo aún no se ha descargado: mejor no dibujar nada que posiciones de otro momento. */
@@ -129,94 +161,103 @@ function frameIndexAt(data: MatchData, t: number): number {
   return ans >= 0 && target - data.frames[ans].frame_idx <= data.fps ? ans : -1;
 }
 
-function Panel({ title, meta, accent, children }: { title: string; meta?: string; accent?: boolean; children: ReactNode }) {
-  return (
-    <section className="flex h-[420px] flex-col bg-panel xl:h-auto xl:min-h-0">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
-        <span className="flex items-center gap-2">
-          <span className={`h-3 w-[3px] rounded-full ${accent ? "bg-volt" : "bg-gray-600"}`} />
-          <span className="label">{title}</span>
-        </span>
-        {meta && <span className="num text-[10px] text-muted">{meta}</span>}
-      </div>
-      <div className="min-h-0 flex-1">{children}</div>
-    </section>
-  );
-}
-
-const Telemetry = ({ k, v }: { k: string; v: string }) => (
-  <span className="num rounded-md border border-line bg-bg px-2 py-1 text-[12px]">
-    <span className="mr-1.5 text-[9px] tracking-wider text-muted">{k}</span><span className="text-gray-100">{v}</span>
-  </span>
+const Key = ({ color, name }: { color: string; name: string }) => (
+  <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />{name}</span>
 );
 
-/** Comparativa por equipo hasta el instante actual, estilo hoja de estadísticas. */
+/** Comparación de los dos equipos hasta el momento que se está viendo. */
 function TeamStats({ data, curFrame }: { data: MatchData; curFrame: number }) {
   const st = { A: { pases: 0, hucks: 0, to: 0, dist: 0 }, B: { pases: 0, hucks: 0, to: 0, dist: 0 } };
   for (const e of data.events) {
     if (!e.team || e.end_frame > curFrame) continue;
     const t = st[e.team];
-    if (e.event_type === "pass") { t.pases++; t.dist += e.distance_meters ?? 0; if ((e.distance_meters ?? 0) >= HUCK_MIN_M) t.hucks++; }
+    if (e.event_type === "pass") { t.pases++; t.dist += e.distance_meters ?? 0; if (isHuck(e)) t.hucks++; }
     if (e.event_type === "turnover") t.to++;
   }
   const rows: [string, (t: typeof st.A) => string][] = [
     ["Pases completados", (t) => String(t.pases)],
-    ["Hucks", (t) => String(t.hucks)],
+    [`Hucks (${HUCK_MIN_M} m o más)`, (t) => String(t.hucks)],
     ["Turnovers", (t) => String(t.to)],
-    ["Distancia media", (t) => (t.pases ? `${(t.dist / t.pases).toFixed(1)} m` : "—")],
+    ["Distancia media por pase", (t) => (t.pases ? `${fmtNum(t.dist / t.pases, 1)} m` : "Sin pases")],
   ];
   return (
-    <div className="grid shrink-0 grid-cols-4 border-t border-line">
-      {rows.map(([k, f]) => (
-        <div key={k} className="border-r border-line px-3 py-2 last:border-r-0">
-          <div className="text-[9px] uppercase tracking-wider text-muted">{k}</div>
-          <div className="mt-0.5 flex items-baseline justify-between display text-[20px] font-bold leading-none">
-            <span className="text-team-a">{f(st.A)}</span><span className="text-team-b">{f(st.B)}</span>
-          </div>
-        </div>
-      ))}
-    </div>
+    <table className="mx-4 w-[calc(100%-2rem)] text-[14px]">
+      <thead>
+        <tr>
+          <th className="pb-2 text-left font-normal text-muted">Hasta {fmtClock(curFrame / data.fps)}</th>
+          <th className="pb-2 text-right font-medium text-team-a">{data.teamA}</th>
+          <th className="pb-2 pl-4 text-right font-medium text-team-b">{data.teamB}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([k, f]) => (
+          <tr key={k} className="border-t border-line">
+            <th className="py-2.5 text-left font-normal">{k}</th>
+            <td className="text-right font-display text-[20px] font-semibold">{f(st.A)}</td>
+            <td className="pl-4 text-right font-display text-[20px] font-semibold">{f(st.B)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-/** Marcador estilo transmisión: puntos del equipo y quién tiene el disco. */
-function ScoreBug({ teamA, teamB, goals, possession }: { teamA: string; teamB: string; goals: { A: number; B: number }; possession: "A" | "B" | null }) {
+/** Marcador; el disco rosado está junto al equipo que lo tiene. */
+function ScoreBug({ data, goals, possession }: { data: MatchData; goals: { A: number; B: number }; possession: "A" | "B" | null }) {
   const side = (t: "A" | "B", name: string) => (
-    <span className={`flex items-center gap-2 px-3 ${t === "B" ? "flex-row-reverse" : ""}`}>
-      <span className="h-6 w-1 rounded-full" style={{ background: t === "A" ? "var(--color-team-a)" : "var(--color-team-b)" }} />
-      <span className="display text-[15px] font-semibold uppercase tracking-wide text-gray-200">{name}</span>
-      <span className={`h-1.5 w-1.5 rounded-full ${possession === t ? "bg-volt" : "bg-transparent"}`} title={possession === t ? "Tiene el disco" : undefined} />
+    <span className={`flex items-center gap-2 ${t === "B" ? "flex-row-reverse" : ""}`}>
+      <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: `var(--color-team-${t.toLowerCase()})` }} />
+      <span className="text-[19px] font-semibold leading-tight">{name}</span>
+      <span className={possession === t ? "" : "invisible"} title="Tiene el disco" role="img" aria-label="Tiene el disco"><Icon kind="huck" /></span>
     </span>
   );
   return (
-    <div className="hidden items-center rounded-md border border-line bg-bg py-1 lg:flex">
-      {side("A", teamA)}
-      <span className="display rounded bg-raise px-2.5 text-[20px] font-bold leading-7 text-gray-50">{goals.A}<span className="mx-1.5 text-muted">–</span>{goals.B}</span>
-      {side("B", teamB)}
+    <div className="flex items-center gap-3 font-display">
+      {side("A", data.teamA)}
+      <span className="whitespace-nowrap text-[26px] font-bold leading-none">{goals.A} - {goals.B}</span>
+      {side("B", data.teamB)}
     </div>
   );
 }
 
-function Transport({ pb, duration }: { pb: ReturnType<typeof usePlayback>; duration: number }) {
-  const btn = "num grid h-7 min-w-7 place-items-center rounded-md border border-line px-2 text-[11px] text-gray-300 hover:bg-line";
+function Shortcuts() {
+  const keys = [
+    ["Espacio", "Reproducir o pausar"], ["N / P", "Jugada siguiente o anterior"],
+    ["← / →", "Mover 5 segundos"], ["Mayús + ← / →", "Mover un cuadro"],
+  ];
   return (
-    <div className="flex h-12 shrink-0 items-center gap-2 border-t border-line px-3">
-      <button type="button" className={btn} onClick={() => pb.seek(pb.time - 5)} aria-label="Retroceder 5 segundos">−5s</button>
-      <button type="button" className="grid h-8 w-10 place-items-center rounded-md bg-volt text-[13px] font-bold text-bg hover:brightness-110" onClick={pb.toggle} aria-label={pb.playing ? "Pausa" : "Reproducir"}>
-        {pb.playing ? "❚❚" : "▶"}
+    <details className="relative hidden text-[14px] md:block">
+      <summary className="list-none rounded-md px-3 py-2 text-muted hover:bg-raise hover:text-text">Atajos de teclado</summary>
+      <dl className="absolute right-0 z-20 mt-1 grid w-[340px] grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-line bg-raise p-4">
+        {keys.map(([k, v]) => <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd className="text-muted">{v}</dd></div>)}
+      </dl>
+    </details>
+  );
+}
+
+function Transport({ pb, duration, onStep }: { pb: ReturnType<typeof usePlayback>; duration: number; onStep: (dir: 1 | -1) => void }) {
+  const btn = "rounded-md px-3 py-2 text-[14px] first-letter:uppercase hover:bg-raise";
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <button type="button" onClick={pb.toggle}
+        className="w-[112px] neon rounded-md py-2 text-[14px]">
+        {pb.playing ? "Pausar" : "Reproducir"}
       </button>
-      <button type="button" className={btn} onClick={() => pb.seek(pb.time + 5)} aria-label="Avanzar 5 segundos">+5s</button>
-      <span className="num ml-2 text-[12px] text-gray-100">{fmtClock(pb.time)}</span>
-      <span className="num text-[12px] text-muted">/ {fmtClock(duration)}</span>
-      <div className="ml-auto flex overflow-hidden rounded border border-line">
-        {RATES.map((r) => (
-          <button key={r} type="button" onClick={() => pb.setRate(r)}
-            className={`num px-2 py-1 text-[11px] ${pb.rate === r ? "bg-raise text-volt" : "text-muted hover:text-gray-300"}`}>
-            {r}×
-          </button>
-        ))}
-      </div>
-      <span className="hidden text-[10px] text-muted 2xl:inline">espacio · ← → 5 s · shift+← → 1 frame</span>
+      <button type="button" className={btn} aria-label="Jugada anterior" onClick={() => onStep(-1)}><span className="max-sm:hidden">Jugada </span>anterior</button>
+      <button type="button" className={btn} aria-label="Jugada siguiente" onClick={() => onStep(1)}><span className="max-sm:hidden">Jugada </span>siguiente</button>
+      <span className="px-2 text-[14px]">{fmtClock(pb.time)} <span className="text-muted">de {fmtClock(duration)}</span></span>
+      <span className="flex items-center gap-4 text-[13px] text-muted sm:ml-auto">
+        <span className="hidden items-center gap-1.5 md:flex"><Icon kind="goal" /> Gol</span>
+        <span className="hidden items-center gap-1.5 md:flex"><Icon kind="huck" /> Huck</span>
+        <span className="hidden items-center gap-1.5 md:flex"><Icon kind="turnover" /> Turnover</span>
+        <label className="flex items-center gap-2">
+          Velocidad
+          <select value={pb.rate} onChange={(e) => pb.setRate(Number(e.target.value))}
+            className="rounded-md border border-line bg-panel px-2 py-1.5 text-text hover:border-muted">
+            {RATES.map((r) => <option key={r} value={r}>{String(r).replace(".", ",")}x</option>)}
+          </select>
+        </label>
+      </span>
     </div>
   );
 }

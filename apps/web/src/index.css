@@ -1,48 +1,38 @@
 @import "@fontsource-variable/inter";
-@import "@fontsource-variable/jetbrains-mono";
 @import "@fontsource/barlow-condensed/500.css";
 @import "@fontsource/barlow-condensed/600.css";
 @import "@fontsource/barlow-condensed/700.css";
 @import "tailwindcss";
 
-/* Ultrack: base oscura técnica + un solo acento "volt" que es el disco en vuelo. */
+/* Ultrack: noche berenjena y un solo neón. El rosado es el disco y lo que tú controlas (reproducción, botones);
+   los equipos usan celeste y ámbar para no confundirse con él. */
 @theme {
-  --color-bg: #0b0f19;
-  --color-panel: #111827;
-  --color-raise: #161f30;
-  --color-line: #1f2937;
-  --color-muted: #6b7280;
-  --color-volt: #d4ff3a;
-  --color-team-a: #5eead4;
-  --color-team-b: #fb7185;
-  --color-alert: #a78bfa;
-  --color-danger: #f43f5e;
+  --color-bg: #150c22;
+  --color-panel: #1e1330;
+  --color-raise: #2c1e45;
+  --color-line: #3a2a57;
+  --color-muted: #a99cc4;
+  --color-text: #f3eefb;
+  --color-neon: #ff3ea5;
+  --color-team-a: #6fd8ff;
+  --color-team-b: #ffc145;
   --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", Consolas, ui-monospace, monospace;
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 
+:root { color-scheme: dark; scrollbar-color: var(--color-line) transparent; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: var(--color-bg);
-  color: #e5e7eb;
+  color: var(--color-text);
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.display { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
-.label {
-  font-family: var(--font-display);
-  font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #9ca3af; font-weight: 600;
-}
-:focus-visible { outline: 2px solid var(--color-volt); outline-offset: 2px; }
-
-/* Esquinas de visor: guiño a la visión por computadora, sin bordes pesados. */
-.reticle { position: relative; }
-.reticle::before, .reticle::after {
-  content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none; z-index: 5;
-  border-color: rgba(212, 255, 58, 0.55);
-}
-.reticle::before { top: 6px; left: 6px; border-top: 1px solid; border-left: 1px solid; }
-.reticle::after { bottom: 6px; right: 6px; border-bottom: 1px solid; border-right: 1px solid; }
+/* Brillo de tubo de neón, solo para lo que se pulsa. */
+.neon { background: var(--color-neon); color: var(--color-bg); font-weight: 600; box-shadow: 0 0 22px rgb(255 62 165 / 0.45); }
+.neon:hover { filter: brightness(1.1); }
+button:not(:disabled), summary, select { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--color-neon); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

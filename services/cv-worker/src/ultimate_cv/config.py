@@ -1,5 +1,6 @@
 """Configuración leída de variables de entorno / .env en la raíz del repo."""
 from pathlib import Path
+from typing import NamedTuple
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -10,6 +11,16 @@ WORKER_ROOT = Path(__file__).resolve().parents[2]
 FIELD_LENGTH_M = 100.0
 FIELD_WIDTH_M = 37.0
 ENDZONE_DEPTH_M = 18.0
+
+
+class Field(NamedTuple):
+    length: float
+    width: float
+    endzone: float
+
+
+# La de la UFA mide 120 x 53 1/3 yardas, con endzones de 20 (reglamento 2025, 2.1.1).
+FIELDS = {"wfdf": Field(FIELD_LENGTH_M, FIELD_WIDTH_M, ENDZONE_DEPTH_M), "ufa": Field(109.73, 48.77, 18.29)}
 
 
 class Settings(BaseSettings):

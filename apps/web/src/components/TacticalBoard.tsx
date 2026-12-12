@@ -1,13 +1,14 @@
-import { DISC_COLOR, DISC_RGB, DISPLAY, ENDZONE, FIELD_L, FIELD_W, HUCK_MIN_M, INK, TEAM_COLOR, TEAM_RGB } from "../geometry";
+import { DISC_COLOR, DISC_RGB, DISPLAY, FIELDS, HUCK_MIN_M, INK, TEAM_COLOR, TEAM_RGB } from "../geometry";
 import type { GameEvent, MatchData, TrackingFrame } from "../types";
 import { useCanvas } from "../useCanvas";
 
 const VECTOR_MEMORY_SEC = 6;
 const STRIPE_M = 5; // franjas de corte de pasto, como en un estadio
 
-/** Zona 2: pizarra táctica 100 x 37 m con jugadores y trayectorias de pase recientes. */
+/** Zona 2: pizarra táctica con jugadores y trayectorias de pase recientes. */
 export function TacticalBoard({ data, frame }: { data: MatchData; frame: TrackingFrame | undefined }) {
   const ref = useCanvas((ctx, cw, ch) => {
+    const { length: FIELD_L, width: FIELD_W, endzone: ENDZONE } = FIELDS[data.field];
     const pad = 14;
     const k = Math.min((cw - pad * 2) / FIELD_L, (ch - pad * 2 - 16) / FIELD_W);
     const ox = (cw - FIELD_L * k) / 2, oy = (ch - 16 - FIELD_W * k) / 2;
@@ -16,7 +17,7 @@ export function TacticalBoard({ data, frame }: { data: MatchData; frame: Trackin
     // Pasto: franjas alternas
     for (let m = 0, i = 0; m < FIELD_L; m += STRIPE_M, i++) {
       ctx.fillStyle = i % 2 ? "#281A40" : "#241739";
-      ctx.fillRect(X(m), Y(0), STRIPE_M * k + 0.5, FIELD_W * k);
+      ctx.fillRect(X(m), Y(0), Math.min(STRIPE_M, FIELD_L - m) * k + 0.5, FIELD_W * k);
     }
     // Endzones con el tinte del equipo que defiende cada una (A defiende la izquierda)
     const tint = (x0: number, rgb: string) => {

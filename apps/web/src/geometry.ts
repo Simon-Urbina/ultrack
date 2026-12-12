@@ -1,6 +1,11 @@
 export const FIELD_L = 100;
 export const FIELD_W = 37;
 export const ENDZONE = 18;
+/** Medidas de la cancha según matches.field_type. */
+export const FIELDS = {
+  wfdf: { length: FIELD_L, width: FIELD_W, endzone: ENDZONE },
+  ufa: { length: 109.73, width: 48.77, endzone: 18.29 },
+};
 export const HUCK_MIN_M = 25;
 
 // Los mismos valores que index.css: el canvas no lee variables CSS.

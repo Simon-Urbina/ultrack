@@ -13,7 +13,7 @@ import numpy as np
 
 from ultimate_cv.calibration.homography import near_field, project_points, to_json
 from ultimate_cv.calibration.projector import FieldProjector
-from ultimate_cv.config import settings
+from ultimate_cv.config import FIELDS, Field, settings
 from ultimate_cv.db import connection as db
 from ultimate_cv.detectors.yolo import DISC_CLASSES, PERSON_CLASS, Detections, YoloDetector
 from ultimate_cv.events.calls import CallTracker, read_call
@@ -51,12 +51,13 @@ def iter_batches(video_path: str, batch_size: int) -> Iterator[tuple[int, list[n
         cap.release()
 
 
-def people_in_field(frame: np.ndarray, det: Detections, homography: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def people_in_field(frame: np.ndarray, det: Detections, homography: np.ndarray,
+                    field: Field = FIELDS["wfdf"]) -> tuple[np.ndarray, np.ndarray]:
     """Posición en metros y color de camiseta de quienes pisan la cancha. Fuera quedan banca y público."""
     # Si el borde inferior corta a la persona, no se le ven los pies y la posición sería falsa.
     boxes = det.xyxy[(det.class_id == PERSON_CLASS) & (det.xyxy[:, 3] < frame.shape[0] - 3)]
     pos = project_points(homography, foot_points(boxes))
-    inside = near_field(pos, 0.0)
+    inside = near_field(pos, 0.0, field)
     return pos[inside], np.array([torso_color(frame, b) for b in boxes[inside]]).reshape(-1, 3)
 
 
@@ -72,7 +73,7 @@ def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detecti
             cap.set(cv2.CAP_PROP_POS_FRAMES, int(k))
             ok, frame = cap.read()
             if ok:
-                samples.extend(people_in_field(frame, detect([frame])[0], homography)[1])
+                samples.extend(people_in_field(frame, detect([frame])[0], homography, projector.size)[1])
     finally:
         cap.release()
     if len(samples) >= TEAM_MIN_SAMPLES:
@@ -104,14 +105,14 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
     detector = YoloDetector()
     tracker = PlayerTracker(fps)
     teams = fit_teams(video_path, detector.detect_batch, projector)
-    sm = PossessionStateMachine(fps=fps, attack_direction=ATTACK[light_attacks])
+    sm = PossessionStateMachine(fps=fps, attack_direction=ATTACK[light_attacks], field_size=projector.size)
     read_score = find_reader(video_path) if light_attacks or light_score else lambda frame: None
     scoreboard, score_step = ScoreTracker(fps), max(1, round(SCORE_EVERY_SEC * fps))
     calls, receiver = CallTracker(fps), None
 
     with db.connect() as conn:
         match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None,
-                                   light_team, dark_team)
+                                   light_team, dark_team, projector.field_type)
         buffer, events = [], []
         try:
             for start, frames in iter_batches(video_path, settings.batch_size):
@@ -139,7 +140,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                     if homography is None:  # sin ubicar en la cancha (otra cámara, repetición): no hay metros
                         buffer.append((fidx, round(fidx / fps, 3), None, None, [], None))
                         continue
-                    pos, colors = people_in_field(frame, det, homography)
+                    pos, colors = people_in_field(frame, det, homography, projector.size)
                     players = [
                         {"id": int(t), "team": teams.label(tracker.side(t)), "x": round(float(p[0]), 2), "y": round(float(p[1]), 2)}
                         for t, p in zip(tracker.update(fidx, pos, teams.side(colors), teams.distance(colors)), pos)
@@ -152,7 +153,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                         best = det.xyxy[disc_mask][det.confidence[disc_mask].argmax()]
                         c = np.array([[(best[0] + best[2]) / 2, (best[1] + best[3]) / 2]])
                         xy = project_points(homography, c)
-                        if near_field(xy, DISC_MARGIN_M)[0]:
+                        if near_field(xy, DISC_MARGIN_M, projector.size)[0]:
                             disc = tuple(float(v) for v in xy[0])
 
                     events.extend(sm.update(fidx, disc, players))

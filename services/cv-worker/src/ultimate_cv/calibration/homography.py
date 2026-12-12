@@ -10,7 +10,7 @@ import json
 import cv2
 import numpy as np
 
-from ultimate_cv.config import FIELD_LENGTH_M, FIELD_WIDTH_M
+from ultimate_cv.config import FIELD_LENGTH_M, FIELD_WIDTH_M, FIELDS, Field
 
 FIELD_CORNERS_M = np.array(
     [[0.0, 0.0], [FIELD_LENGTH_M, 0.0], [FIELD_LENGTH_M, FIELD_WIDTH_M], [0.0, FIELD_WIDTH_M]],
@@ -106,7 +106,7 @@ def pick_corners_interactive(frame: np.ndarray, display_width: int = 1600) -> np
     return np.array(clicks, dtype=np.float32)
 
 
-def near_field(xy: np.ndarray, margin_m: float) -> np.ndarray:
+def near_field(xy: np.ndarray, margin_m: float, field: Field = FIELDS["wfdf"]) -> np.ndarray:
     """Máscara de posiciones a menos de margin_m de la cancha. Cerca del horizonte las proyecciones no valen."""
     xy = np.asarray(xy, dtype=float).reshape(-1, 2)
-    return np.all((xy >= -margin_m) & (xy <= np.array([FIELD_LENGTH_M, FIELD_WIDTH_M]) + margin_m), axis=1)
+    return np.all((xy >= -margin_m) & (xy <= np.array([field.length, field.width]) + margin_m), axis=1)

@@ -79,7 +79,8 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Evitar que se mezclen cámaras distintas en fundidos y cortes
 - [x] Corregir la desviación que se acumula en los paneos largos
 - [x] Vista promediada en la herramienta de calibración (tecla `p`), para ver líneas que casi no se distinguen
-- [ ] Usar las medidas reales de la cancha en los partidos de la UFA
+- [x] Usar las medidas reales de la cancha en los partidos de la UFA (`calibrar_movil.py --ufa`)
+- [ ] Comprobarlas calibrando el partido Empire–Breeze
 
 ### 08 · Primer partido real completo
 
@@ -105,7 +106,7 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Leer marcadores de cualquier diseño, sin decirle dónde están los puntos (encontrados en los 19 partidos)
 - [x] Quitar un gol si el marcador no lo suma
 - [x] Leer los avisos de falta, pick, travel, violación, offside y lesión que muestra la transmisión
-- [ ] Medio tiempo por reloj y cuartos de la UFA en marcadores que no son de Ultiworld
+- [ ] Medio tiempo por reloj y cuartos de la UFA en marcadores que no son de Ultiworld. En la UFA cada cuarto empieza con los lados y el pull contrarios a los del anterior
 - [ ] Cambiar el gol ya guardado cuando la transmisión corrige el marcador
 - [ ] Decidir sin marcador si hubo punto, con las señas de los jugadores (necesita la pose de la fase 10)
 - [ ] Reconocer el stall out, que la transmisión no avisa: conteo de 10 s del defensor y cambio de posesión sin pase

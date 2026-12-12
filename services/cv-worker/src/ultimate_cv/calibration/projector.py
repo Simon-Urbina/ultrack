@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from ultimate_cv.calibration.homography import fit_landmarks, from_json
+from ultimate_cv.config import FIELDS
 
 
 def load_marks(path: Path, map_ids: np.ndarray) -> dict[int, list[dict]]:
@@ -38,7 +39,8 @@ def fit_field(marks: list[dict], to_map: np.ndarray) -> np.ndarray | None:
 class FieldProjector:
     def __init__(self, fixed: np.ndarray | None = None, map_ids: np.ndarray | None = None,
                  to_map: np.ndarray | None = None, fields: dict[int, np.ndarray] | None = None,
-                 cuts: np.ndarray | None = None):
+                 cuts: np.ndarray | None = None, field_type: str = "wfdf"):
+        self.field_type, self.size = field_type, FIELDS[field_type]
         self.fixed, self.map_ids, self.to_map, self.fields = fixed, map_ids, to_map, fields or {}
         self.cuts = cuts
 
@@ -54,7 +56,7 @@ class FieldProjector:
             map_ids, to_map = data["map_ids"], data["to_map"]
             fits = {k: fit_field(v, to_map) for k, v in load_marks(field, map_ids).items()}
             return cls(map_ids=map_ids, to_map=to_map, fields={k: h for k, h in fits.items() if h is not None},
-                       cuts=data["cuts"])
+                       cuts=data["cuts"], field_type=json.loads(field.read_text()).get("cancha", "wfdf"))
         if fixed.exists():
             return cls(fixed=from_json(fixed.read_text()))
         raise FileNotFoundError(f"Falta calibrar {video.name}: usa calibrate.py (cámara fija) "

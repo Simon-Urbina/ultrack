@@ -63,6 +63,7 @@ export interface MatchData {
   /** Tamaño en píxeles del video al que corresponde la homografía (solo demo; en real sale del <video>). */
   frameSize: { w: number; h: number } | null;
   videoUrl: string | null;
+  field: "wfdf" | "ufa";
   frames: TrackingFrame[];
   events: GameEvent[];
   advice: Record<number, string>;

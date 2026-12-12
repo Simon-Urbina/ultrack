@@ -154,7 +154,7 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 | 6. Eventos | `PossessionStateMachine` | Ver abajo |
 | 7. Guardar | `copy_tracking_frames` | `COPY` cada `FLUSH_EVERY_FRAMES` frames |
 
-**Coordenadas.** Cancha de 100 × 37 m con endzones de 18 m. `x = 0` es la línea de fondo izquierda y `y = 0` la banda superior de la imagen.
+**Coordenadas.** Cancha de 100 × 37 m con endzones de 18 m, o de 109,73 × 48,77 m con endzones de 18,29 m en la UFA (`matches.field_type`). `x = 0` es la línea de fondo izquierda y `y = 0` la banda superior de la imagen.
 
 **Seguimiento de jugadores.** En la imagen, un paneo mueve a todos a la vez; en metros, cada persona solo se mueve lo que corre. Se rechaza pasar un número a alguien con el color del rival, porque los intercambios ocurrían cuando dos jugadores se marcaban de cerca y uno tapaba al otro. Comparado con ByteTrack en un minuto de cada partido:
 
@@ -323,7 +323,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `marcar_disco.py [--meta 500]` | Ventana para marcar el disco con un clic. Guarda en cada paso |
 | `calibrate.py video.mp4 [--frame N]` | Marca las 4 esquinas y guarda `<video>.homography.json` |
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
-| `calibrar_movil.py video.mp4` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla. Con `p` promedia 4 s de video: quita a los jugadores y resalta las líneas gastadas |
+| `calibrar_movil.py video.mp4 [--ufa]` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla. Con `p` promedia 4 s de video: quita a los jugadores y resalta las líneas gastadas |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
 | `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está (`izquierda`, `derecha`, `arriba` o `abajo`); sin él no se suman los goles que no se vieron |
 
@@ -360,7 +360,7 @@ Las pruebas cubren homografía, seguimiento de cámara, filtro de tomas, seguimi
 ## Límites conocidos
 
 - **Cámara móvil.** El seguimiento supone una cámara que gira sin desplazarse. No sirve con drones ni con cámaras que se mueven por la banda: esas tomas quedan en mapas aparte, sin calibrar.
-- **Medidas de la cancha.** Todas se tratan como de 100 × 37 m. Las de la UFA son más grandes, así que en esos partidos las distancias salen cortas.
+- **Medidas de la cancha.** Las de la UFA se usan solo si se calibra con `calibrar_movil.py --ufa`. Con cámara fija (`calibrate.py`) todas se tratan como de 100 × 37 m.
 - **Números de jugador.** Quien sale de la imagen más de 6 s, o reaparece tras un corte, recibe un número nuevo. Reconocerlo exige leer el dorsal.
 - **Árbitros.** Se excluyen por el color. Uno vestido con un color parecido al de un equipo se contaría como jugador.
 - **Disco.** Los pesos actuales son los genéricos de COCO, que rara vez ven el disco. Entrenar los propios es la fase 06.

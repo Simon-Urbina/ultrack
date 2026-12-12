@@ -128,7 +128,7 @@ export function buildDemo(): MatchData {
   return {
     id: "demo", title: "Partido de ejemplo", fps: FPS, durationSec,
     teamA: "Cóndores", teamB: "Jaguares",
-    homography: homographyFrom4(px, m), frameSize: { w: 1280, h: 720 }, videoUrl: null,
+    homography: homographyFrom4(px, m), frameSize: { w: 1280, h: 720 }, videoUrl: null, field: "wfdf",
     frames, events, advice,
   };
 }

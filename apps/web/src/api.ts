@@ -33,6 +33,7 @@ export async function loadMatch(id: number): Promise<MatchData> {
     teamA: m.team_a_name ?? "Equipo A", teamB: m.team_b_name ?? "Equipo B",
     homography: m.homography_matrix ?? null, frameSize: null,
     videoUrl: `/api/matches/${id}/video`,
+    field: m.field_type,
     frames: [],
     events: events.map((e) => ({ ...e, origin_x: num(e.origin_x), origin_y: num(e.origin_y), dest_x: num(e.dest_x),
       dest_y: num(e.dest_y), distance_meters: num(e.distance_meters), flight_time_sec: num(e.flight_time_sec), yards_gained_m: num(e.yards_gained_m),

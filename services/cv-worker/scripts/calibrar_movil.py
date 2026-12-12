@@ -1,6 +1,7 @@
 """Ubica la cancha en un video con cámara móvil, marcando puntos sobre sus líneas en cualquier momento del video.
 
 Uso: uv run python services/cv-worker/scripts/calibrar_movil.py video.mp4     (antes: seguir_camara.py)
+En los partidos de la UFA añade --ufa, porque la cancha es más grande.
 
 Elige la línea (o las dos líneas, si marcas un cruce) y haz clic sobre ella:
   1 2 3 4 5     fondo izquierdo, gol izquierdo, mitad, gol derecho, fondo derecho
@@ -22,16 +23,18 @@ import cv2
 import numpy as np
 
 from ultimate_cv.calibration.projector import fit_field, load_marks
-from ultimate_cv.config import ENDZONE_DEPTH_M, FIELD_LENGTH_M, FIELD_WIDTH_M
+from ultimate_cv.config import FIELDS, Field
 from ultimate_cv.ui import LENS, VOLT, lens
 
 WIN = "Ultrack - calibrar camara movil"
 VIEW_W = 1600
-# shortcut: todas las canchas se tratan como 100 x 37 m; las de UFA son más anchas, y ahí las distancias salen
-# cortas. Pedir las medidas por partido cuando se analicen partidos de UFA.
-X_LINES = {"1": ("fondo izq", 0.0), "2": ("gol izq", ENDZONE_DEPTH_M), "3": ("mitad", FIELD_LENGTH_M / 2),
-           "4": ("gol der", FIELD_LENGTH_M - ENDZONE_DEPTH_M), "5": ("fondo der", FIELD_LENGTH_M)}
-Y_LINES = {"l": ("banda lejana", 0.0), "c": ("banda cercana", FIELD_WIDTH_M)}
+
+
+def field_lines(field: Field) -> tuple[dict, dict]:
+    """Líneas que se pueden marcar, por su tecla: las que dan x y las que dan y."""
+    return ({"1": ("fondo izq", 0.0), "2": ("gol izq", field.endzone), "3": ("mitad", field.length / 2),
+             "4": ("gol der", field.length - field.endzone), "5": ("fondo der", field.length)},
+            {"l": ("banda lejana", 0.0), "c": ("banda cercana", field.width)})
 
 
 def entry_for(marks: list[dict], to_map: np.ndarray) -> dict:
@@ -39,10 +42,11 @@ def entry_for(marks: list[dict], to_map: np.ndarray) -> dict:
     return {"marcas": marks, "h": None if h is None else h.tolist()}
 
 
-def draw_field(view: np.ndarray, to_field: np.ndarray, scale: float) -> None:
+def draw_field(view: np.ndarray, to_field: np.ndarray, scale: float, field: Field) -> None:
     inv = np.linalg.inv(to_field)
-    lines = [((x, 0), (x, FIELD_WIDTH_M)) for _, x in X_LINES.values()] + \
-            [((0, y), (FIELD_LENGTH_M, y)) for _, y in Y_LINES.values()]
+    x_lines, y_lines = field_lines(field)
+    lines = [((x, 0), (x, field.width)) for _, x in x_lines.values()] + \
+            [((0, y), (field.length, y)) for _, y in y_lines.values()]
     center = to_field @ [view.shape[1] / scale / 2, view.shape[0] / scale * 0.7, 1]
     for a, b in lines:
         t = np.linspace(0, 1, 60)[:, None]
@@ -79,13 +83,21 @@ def averaged(cap: cv2.VideoCapture, idx: int, map_ids: np.ndarray, to_map: np.nd
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("video")
-    video = Path(ap.parse_args().video)
+    ap.add_argument("--ufa", action="store_true", help="cancha de la UFA, más larga y ancha; solo hace falta la primera vez")
+    args = ap.parse_args()
+    video = Path(args.video)
     camera, out = video.with_suffix(".camara.npz"), video.with_suffix(".campo.json")
     if not camera.exists():
         raise SystemExit("Falta el seguimiento de cámara: ejecuta antes seguir_camara.py")
     data = np.load(camera)
     map_ids, to_map = data["map_ids"], data["to_map"]
     maps = {str(k): entry_for(v, to_map) for k, v in load_marks(out, map_ids).items()} if out.exists() else {}
+
+    field_type = json.loads(out.read_text()).get("cancha", "wfdf") if maps else "ufa" if args.ufa else "wfdf"
+    if args.ufa and field_type != "ufa":
+        raise SystemExit(f"{out.name} tiene marcas de una cancha normal. Bórralo para calibrar con las medidas de la UFA")
+    field = FIELDS[field_type]
+    X_LINES, Y_LINES = field_lines(field)
 
     cap = cv2.VideoCapture(str(video))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
@@ -113,7 +125,7 @@ def main() -> None:
             entry = maps.get(mid, {"marcas": [], "h": None})
             view = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
             if entry["h"] and mid != "-1":
-                draw_field(view, np.array(entry["h"]) @ to_map[idx], scale)
+                draw_field(view, np.array(entry["h"]) @ to_map[idx], scale, field)
             for m in entry["marcas"]:
                 if m["frame"] == idx:
                     cv2.drawMarker(view, tuple(int(v * scale) for v in m["px"]), VOLT, cv2.MARKER_CROSS, 18, 2)
@@ -162,7 +174,7 @@ def main() -> None:
             if changed:
                 maps[mid] = entry_for(entry["marcas"], to_map)
                 tmp = out.with_suffix(".tmp")
-                tmp.write_text(json.dumps({"mapas": maps}, indent=1))
+                tmp.write_text(json.dumps({"cancha": field_type, "mapas": maps}, indent=1))
                 tmp.replace(out)
 
 

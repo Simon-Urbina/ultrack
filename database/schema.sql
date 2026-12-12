@@ -1,6 +1,6 @@
 -- Esquema de PostgreSQL local para Ultimate Vision.
 -- Uso:  psql -U ultimate -d ultimate_vision -f database/schema.sql
--- Coordenadas en metros sobre la cancha reglamentaria de 100 x 37 m
+-- Coordenadas en metros sobre la cancha: 100 x 37 m, o 109,73 x 48,77 m en la UFA
 -- (x: 0 = línea de fondo de la endzone izquierda, y: 0 = banda superior).
 
 CREATE TABLE IF NOT EXISTS matches (
@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS matches (
     status            VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending | processing | done | error
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- Medidas de la cancha: 'wfdf' o 'ufa'.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS field_type VARCHAR(10) NOT NULL DEFAULT 'wfdf';
 
 -- Una fila por frame procesado. players = [{id, team, x, y, has_disc}]
 CREATE TABLE IF NOT EXISTS tracking_frames (

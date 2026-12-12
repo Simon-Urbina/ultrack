@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from ultimate_cv.config import ENDZONE_DEPTH_M, FIELD_LENGTH_M
+from ultimate_cv.config import FIELDS, Field
 
 POSSESSION_RADIUS_M = 1.5
 MIN_HOLD_FRAMES = 3
@@ -58,6 +58,7 @@ class PossessionStateMachine:
     fps: float
     # shortcut: sin marcador solo cambia al detectar un gol; un gol perdido, uno falso o el medio tiempo la dejan al revés.
     attack_direction: dict[str, int] = field(default_factory=dict)  # 1 = hacia x = 100; vacío = no se sabe
+    field_size: Field = FIELDS["wfdf"]
     _holder: _Holder | None = None
     _candidate: tuple[int, str, int] | None = None   # (track_id, team, frames_cerca)
     _release: tuple[int, tuple[float, float]] | None = None
@@ -109,7 +110,7 @@ class PossessionStateMachine:
         direction = self.attack_direction.get(team)
         if direction is None:
             return False
-        return x >= FIELD_LENGTH_M - ENDZONE_DEPTH_M if direction > 0 else x <= ENDZONE_DEPTH_M
+        return x >= self.field_size.length - self.field_size.endzone if direction > 0 else x <= self.field_size.endzone
 
     def update(self, frame_idx: int, disc: tuple[float, float] | None, players: list[dict]) -> list[GameEvent]:
         events: list[GameEvent] = []

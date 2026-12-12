@@ -15,10 +15,10 @@ ap.add_argument("--claro", help="nombre del equipo de camiseta más clara")
 ap.add_argument("--oscuro", help="nombre del equipo de camiseta más oscura")
 ap.add_argument("--claro-ataca", choices=["izquierda", "derecha"],
                 help="hacia dónde ataca el equipo claro en el primer punto")
-ap.add_argument("--claro-marcador", choices=["izquierda", "derecha"],
+ap.add_argument("--claro-marcador", choices=["izquierda", "derecha", "arriba", "abajo"],
                 help="lado del marcador de la transmisión donde está el equipo claro; suma los goles que no se vean")
 args = ap.parse_args()
-SIDE = {"izquierda": "left", "derecha": "right", None: None}
+SIDE = {"izquierda": "left", "derecha": "right", "arriba": "left", "abajo": "right", None: None}
 
 try:
     projector = FieldProjector.load(args.video)

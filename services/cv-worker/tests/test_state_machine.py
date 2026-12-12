@@ -98,3 +98,23 @@ def test_scoreboard_adds_missed_goals_and_rules_the_direction():
     assert sm.attack_direction == {"A": -1, "B": 1}
     assert sm.score_changed(1200, "A", {"A": 1, "B": -1}) == []
     assert sm.attack_direction == {"A": 1, "B": -1}
+
+
+def test_a_goal_the_scoreboard_never_adds_was_not_a_goal():
+    sm = PossessionStateMachine(fps=10)
+    sm.score_changed(0, None, {"A": 1, "B": -1})
+    _hold(sm, 10, (50, 18), [{"id": 1, "team": "A", "x": 50, "y": 18}])
+    (goal,) = _hold(sm, 30, (90, 18), [{"id": 2, "team": "A", "x": 90, "y": 18}])
+    sm.score_unchanged(200)
+    assert goal.event_type == "goal" and sm.awaiting_score  # el marcador aún puede sumarlo
+    sm.score_unchanged(400)
+    assert goal.event_type == "pass" and not sm.awaiting_score
+
+
+def test_a_point_for_the_other_team_replaces_the_goal():
+    sm = PossessionStateMachine(fps=10)
+    sm.score_changed(0, None, {"A": 1, "B": -1})
+    _hold(sm, 10, (50, 18), [{"id": 1, "team": "A", "x": 50, "y": 18}])
+    (goal,) = _hold(sm, 30, (90, 18), [{"id": 2, "team": "A", "x": 90, "y": 18}])
+    (real,) = sm.score_changed(100, "B", {"A": -1, "B": 1})
+    assert goal.event_type == "pass" and (real.event_type, real.team) == ("goal", "B")

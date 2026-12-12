@@ -31,9 +31,9 @@ ALTER TABLE tracking_frames ADD COLUMN IF NOT EXISTS homography JSONB;
 CREATE TABLE IF NOT EXISTS game_events (
     id                SERIAL PRIMARY KEY,
     match_id          INT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
-    event_type        VARCHAR(50) NOT NULL,  -- pass | turnover | goal | pull
+    event_type        VARCHAR(50) NOT NULL,  -- pass | turnover | goal | pull, o un aviso: foul | pick | travel | violation | offsides | injury | call
     throw_type        VARCHAR(50),           -- backhand | forehand | hammer | scoober
-    team              CHAR(1),               -- 'A' | 'B'
+    team              CHAR(1),               -- 'A' | 'B'; NULL en los avisos
     thrower_track_id  INT,
     receiver_track_id INT,
     start_frame       INT NOT NULL,

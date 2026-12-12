@@ -115,7 +115,7 @@ class ProcessRequest(BaseModel):
     light_team: str | None = Field(None, max_length=100)  # camiseta más clara
     dark_team: str | None = Field(None, max_length=100)
     light_attacks: Literal["left", "right"] | None = None  # en el primer punto
-    light_score: Literal["left", "right"] | None = None  # su lado en el marcador de la transmisión
+    light_score: Literal["left", "right"] | None = None  # su lado en el marcador de la transmisión; left también es arriba
 
 
 def _run_processing(req: ProcessRequest, projector: FieldProjector) -> None:

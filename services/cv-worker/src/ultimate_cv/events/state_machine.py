@@ -7,7 +7,8 @@ MIN_HOLD_FRAMES frames seguidos.
 Tras un gol los equipos cambian de lado y saca (pull) el que anotó. Hasta que el rival tenga el disco no hay juego:
 lo que pase antes es gente llevándolo a la línea.
 
-Si la transmisión tiene marcador, manda él (`score_changed`): dice hacia dónde ataca cada uno y qué goles no se vieron.
+Si la transmisión tiene marcador, manda él (`score_changed`): dice hacia dónde ataca cada uno,
+qué goles no se vieron y cuáles no valieron.
 """
 from __future__ import annotations
 
@@ -24,8 +25,8 @@ PULL_MIN_M = 25.0  # menos que esto es alguien pasándole el disco al rival con 
 
 @dataclass
 class GameEvent:
-    event_type: str                  # pass | turnover | goal | pull
-    team: str
+    event_type: str                  # pass | turnover | goal | pull, o un aviso de la transmisión (calls.py)
+    team: str | None                 # None en los avisos
     thrower_track_id: int | None     # None en un gol que solo se sabe por el marcador
     receiver_track_id: int | None
     start_frame: int
@@ -61,6 +62,7 @@ class PossessionStateMachine:
     _candidate: tuple[int, str, int] | None = None   # (track_id, team, frames_cerca)
     _release: tuple[int, tuple[float, float]] | None = None
     _pulling: str | None = None  # quien anotó y todavía no ha sacado
+    _unconfirmed: GameEvent | None = None  # gol visto que el marcador todavía no suma
     _last_goal: int | None = None  # frame del último gol visto
     _has_scoreboard: bool = False
 
@@ -72,11 +74,26 @@ class PossessionStateMachine:
         """El marcador sumó un punto (scorer es None si no se sabe de quién, o en la primera lectura)."""
         self._has_scoreboard = True
         self.attack_direction = attack_direction
+        goal, self._unconfirmed = self._unconfirmed, None
+        if goal and scorer and goal.team != scorer:  # el punto fue del otro equipo
+            goal.event_type, self._last_goal = "pass", None
         if scorer is None or (self._last_goal is not None and frame_idx - self._last_goal <= GOAL_TO_SCORE_SEC * self.fps):
             return []
         self.reset()
         self._pulling = scorer
         return [GameEvent("goal", scorer, None, None, frame_idx, frame_idx)]
+
+    @property
+    def awaiting_score(self) -> bool:
+        """Hay un gol visto que todavía puede quedar en un simple pase."""
+        return self._unconfirmed is not None
+
+    def score_unchanged(self, frame_idx: int) -> None:
+        """El marcador sigue en pantalla con los mismos puntos: un gol que no sumó a tiempo no valió."""
+        goal = self._unconfirmed
+        if goal and frame_idx - goal.end_frame > GOAL_TO_SCORE_SEC * self.fps:
+            goal.event_type = "pass"
+            self._unconfirmed = self._last_goal = self._pulling = None
 
     def holder_at(self, frame_idx: int) -> int | None:
         """Quién tiene el disco; None si está en el aire o hace más de un segundo que no se ve."""
@@ -143,7 +160,9 @@ class PossessionStateMachine:
                 )
             if kind == "goal":
                 self._pulling, self._last_goal = team, frame_idx
-                if not self._has_scoreboard:
+                if self._has_scoreboard:
+                    self._unconfirmed = events[-1]
+                else:
                     self.attack_direction = {t: -d for t, d in self.attack_direction.items()}
                 self.reset()
                 return events

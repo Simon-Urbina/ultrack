@@ -1,15 +1,18 @@
-"""Lee el marcador de las transmisiones de Ultiworld: puntos de cada equipo y tiempo (1ST o 2ND).
+"""Lee el marcador de la transmisión: puntos de cada equipo y tiempo (primera o segunda parte).
 
-Es el mismo gráfico, en el mismo sitio y con la misma letra en todos sus partidos, así que basta comparar formas.
-shortcut: solo conoce ese marcador; con otro devuelve None. Para añadir uno hacen falta sus cajas y sus plantillas.
+El de Ultiworld es el mismo gráfico, en el mismo sitio y con la misma letra en todos sus partidos: basta comparar formas.
+En cualquier otro, digits.py busca dónde están los puntos.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
 import cv2
 import numpy as np
+
+from ultimate_cv.events.digits import ScoreSlots, locate_score
 
 # (x0, y0, x1, y1) en 1920x1080
 LEFT_BOX, RIGHT_BOX, PERIOD_BOX = (783, 962, 868, 1016), (1300, 962, 1385, 1016), (1403, 962, 1487, 1018)
@@ -17,6 +20,8 @@ DIGIT_H, DIGIT_W = 46, 44
 DIGIT_MIN_HEIGHT = 39  # los dígitos miden de 41 a 43 px de alto
 MAX_DIFF = 0.1         # fracción de píxeles distintos de la plantilla
 
+LOCATE_FRAMES = 120    # repartidos por todo el video
+HALF_AT = 8            # la segunda parte empieza cuando alguien llega a 8, en partidos a 15
 NEXT_HOLD_SEC = 2.0    # cuánto debe durar en pantalla el marcador que toca (un punto más)
 JUMP_HOLD_SEC = 20.0   # y cualquier otro: los resúmenes enseñan marcadores viejos unos segundos
 
@@ -26,8 +31,8 @@ PERIODS = np.array(np.hsplit(cv2.imread(str(Path(__file__).with_name("scoreboard
 
 
 class Score(NamedTuple):
-    left: int
-    right: int
+    left: int   # o el de arriba
+    right: int  # o el de abajo
     half: int  # 1 o 2
 
     @property
@@ -36,12 +41,38 @@ class Score(NamedTuple):
 
 
 def read_score(frame: np.ndarray) -> Score | None:
-    """frame BGR completo. None si el marcador no está en pantalla o no es el que conoce."""
+    """Marcador de Ultiworld en un frame BGR completo. None si no está en pantalla o es otro."""
     half = _closest(_crop(frame, PERIOD_BOX) < 128, PERIODS)
     if half is None:
         return None
     left, right = _number(_crop(frame, LEFT_BOX)), _number(_crop(frame, RIGHT_BOX))
     return None if left is None or right is None else Score(left, right, half + 1)
+
+
+def find_reader(video_path: str) -> Callable[[np.ndarray], Score | None]:
+    """Función que lee el marcador de este video. Si no tiene, siempre devuelve None."""
+    if any(read_score(f) for f in _samples(video_path, 12)):
+        return read_score
+    slots = locate_score(_samples(video_path, LOCATE_FRAMES))
+    return lambda frame: read_slots(frame, slots)
+
+
+def read_slots(frame: np.ndarray, slots: ScoreSlots | None) -> Score | None:
+    """shortcut: deduce la parte por los puntos. Falla si el medio tiempo llega por reloj o se juega por cuartos (UFA)."""
+    points = slots and slots.read(frame)
+    return Score(*points, 2 if max(points) >= HALF_AT else 1) if points else None
+
+
+def _samples(video_path: str, n: int):
+    cap = cv2.VideoCapture(video_path)
+    try:
+        for k in np.linspace(0, cap.get(cv2.CAP_PROP_FRAME_COUNT) - 1, n).astype(int):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(k))
+            ok, frame = cap.read()
+            if ok:
+                yield frame
+    finally:
+        cap.release()
 
 
 def _crop(frame: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray:

@@ -2,7 +2,7 @@
 
 Registro de avance por fases. El número de cada fase encabeza sus commits: `06 - Descripción`.
 
-**Ahora:** fase 07, calibración con cámara móvil. La fase 06 está en pausa: falta marcar el disco en 500 frames.
+**Ahora:** fase 08, primer partido real completo. La fase 06 está en pausa: falta marcar el disco en 500 frames.
 
 | Fase | Tema | Estado |
 |---|---|---|
@@ -74,7 +74,10 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Herramienta para ubicar la cancha marcando puntos sobre sus líneas
 - [x] Guardar la homografía por frame y usarla en el dashboard
 - [x] Medir el error en metros: hasta 0,78 m en marcas no usadas para calibrar, en un partido
-- [ ] Repetir la medición en otros partidos, con pasto seco y con otra cámara
+- [x] Repetir la medición en otro partido, con pasto seco y otra cámara: de 0,1 a 0,7 m de media, hasta 1,65 m en el peor punto
+- [x] Evitar que se mezclen cámaras distintas en fundidos y cortes
+- [x] Corregir la desviación que se acumula en los paneos largos
+- [ ] Vista promediada en la herramienta de calibración, para ver líneas que casi no se distinguen
 - [ ] Usar las medidas reales de la cancha en los partidos de la UFA
 
 ## ⏳ Por hacer

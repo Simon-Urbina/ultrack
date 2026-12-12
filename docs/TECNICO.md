@@ -166,11 +166,15 @@ flowchart LR
     M -->|"una matriz por mapa<br/>calibrar_movil.py"| C["Cancha<br/>(metros)"]
 ```
 
-**Seguimiento.** Una cámara que gira y hace zoom desde un punto fijo relaciona dos frames con una homografía. Entre frames vecinos se usa flujo óptico; cada 30 frames se compara con cuadros clave (SIFT) para corregir la deriva. Un corte se detecta cuando los puntos dejan de seguir un movimiento común. La nueva toma se busca entre los cuadros clave y, si no aparece en 15 frames, abre un mapa nuevo. El marcador y los logos se enmascaran porque están quietos en pantalla y harían pasar una toma por otra.
+**Seguimiento.** Una cámara que gira y hace zoom desde un punto fijo relaciona dos frames con una homografía. Entre frames vecinos se usa flujo óptico; cada 30 frames se compara con cuadros clave (SIFT) para corregir la deriva. Un corte se detecta cuando los puntos dejan de seguir un movimiento común. En un fundido eso no pasa, así que una posición que ningún cuadro clave confirma en 1 s se anula, junto con los frames que dependían de ella. La nueva toma se busca entre los cuadros clave y, si no aparece en 15 frames, abre un mapa nuevo. El marcador y los logos se enmascaran porque están quietos en pantalla y harían pasar una toma por otra. También se descartan las coincidencias que aplastan o voltean la imagen, algo que ninguna cámara hace.
 
-**Marcas.** Un cruce de dos líneas aporta dos coordenadas y un punto sobre una línea aporta una. Hacen falta 8 en total, repartidas en varias líneas y en frames distintos del mismo mapa.
+**Ajuste global.** Al terminar, `refine.py` corrige todos los cuadros clave a la vez con el modelo real de la cámara (distancia focal y giro). Sin este paso el error se acumula en los paneos largos: en Estados Unidos vs. Colombia el peor desacuerdo medido bajó de 441 a 13 px.
 
-**Precisión medida.** En los primeros 3 minutos de British Columbia vs. Vermont, con 8 marcas, el error en las marcas que no se usaron fue de hasta 0,66 m. Al repetirlo sobre un tramo de 62 s llegó a 0,78 m. Es un solo partido, con líneas muy visibles, así que conviene contar con errores cercanos a 1 m.
+**Marcas.** Un cruce de dos líneas aporta dos coordenadas y un punto sobre una línea aporta una. Hacen falta 8 en total, repartidas en varias líneas y en frames distintos del mismo mapa. Si se repite el seguimiento, las marcas siguen valiendo: la matriz se recalcula a partir de ellas.
+
+**Precisión medida.** En los primeros 3 minutos de British Columbia vs. Vermont, con 8 marcas, el error en las marcas que no se usaron fue de hasta 0,66 m. Al repetirlo sobre un tramo de 62 s llegó a 0,78 m.
+
+En 8 minutos de Estados Unidos vs. Colombia, con pasto seco y líneas casi borradas, el error con 4 marcas llegó a 1,65 m en la línea de gol derecha y quedó por debajo de 0,95 m en el resto. Con 7 marcas, el desajuste con las líneas es de 0,1 a 0,7 m de media y de 1,2 m como máximo; ahí ya no quedan marcas independientes para comprobarlo. Conviene contar con errores cercanos a 1 m.
 
 ### Eventos
 
@@ -327,7 +331,7 @@ Las pruebas cubren homografía, seguimiento de cámara, filtro de tomas, seguimi
 
 ## Límites conocidos
 
-- **Cámara móvil.** El seguimiento supone una cámara que gira sin desplazarse. No sirve con drones ni con cámaras que se mueven por la banda.
+- **Cámara móvil.** El seguimiento supone una cámara que gira sin desplazarse. No sirve con drones ni con cámaras que se mueven por la banda: esas tomas quedan en mapas aparte, sin calibrar.
 - **Medidas de la cancha.** Todas se tratan como de 100 × 37 m. Las de la UFA son más grandes, así que en esos partidos las distancias salen cortas.
 - **Cortes.** Los videos limpios unen tramos separados. El seguimiento y la posesión no se reinician en cada corte.
 - **Disco.** Los pesos actuales son los genéricos de COCO, que rara vez ven el disco. Entrenar los propios es la fase 06.

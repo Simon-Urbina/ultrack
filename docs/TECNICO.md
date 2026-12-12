@@ -31,7 +31,7 @@ apps/
     useCanvas.ts                   Canvas que se adapta al tamaño y a la densidad de pantalla
     demo.ts                        Partido sintético, para usar el dashboard sin backend
     types.ts                       Tipos, espejo de database/schema.sql
-    components/                    VideoStage, TacticalBoard, Timeline, AdvisorPanel, Logo
+    components/                    VideoStage, TacticalBoard, Timeline, PlayList, Logo
 services/cv-worker/
   src/ultimate_cv/
     config.py                      Lee .env; medidas de la cancha
@@ -96,7 +96,7 @@ data/                              Videos, dataset y resultados (fuera de git)
 | Vite 7 | Servidor de desarrollo, proxy y build |
 | Tailwind CSS 4 | Estilos; los colores de marca están en `index.css` |
 | Canvas 2D | Overlay del video y pizarra táctica |
-| Fontsource | Barlow Condensed, Inter y JetBrains Mono servidas en local |
+| Fontsource | Barlow Condensed e Inter servidas en local |
 
 ## Endpoints
 
@@ -251,11 +251,14 @@ El pipeline todavía no rellena `throw_type`, `yards_gained_m`, `epv_before` ni 
 | Zona | Componente | Muestra |
 |---|---|---|
 | Video | `VideoStage` | Video local con anillos por jugador y estela del disco (metros → píxeles con H⁻¹) |
-| Pizarra | `TacticalBoard` | Vista cenital de la cancha y último lanzamiento |
-| Línea de tiempo | `Timeline` | Posesiones, hucks (25 m o más), turnovers y alertas |
-| Asesor | `AdvisorPanel` | EPV, datos del lanzamiento y análisis del LLM |
+| Cancha desde arriba | `TacticalBoard` | Posiciones en metros y último lanzamiento |
+| Jugadas | `PlayList` | Todas las jugadas, con filtros. La actual se abre con su probabilidad de gol (si existe) y el análisis del LLM |
+| Estadísticas | `TeamStats` en `App.tsx` | Comparación de los equipos hasta el momento que se ve |
+| Reproducción | `Transport`, `Timeline` | Controles, posesiones por equipo, goles, hucks (25 m o más) y turnovers |
 
-Atajos: `espacio` reproduce o pausa, `←` `→` saltan 5 s, `shift` + flecha avanza un frame. `?t=12.5` en la URL abre el partido en ese segundo. Sin backend, el dashboard arranca con el partido de demostración.
+**Colores.** El rosado neón es solo para el disco y lo que se pulsa. El equipo A va en celeste y el B en ámbar. Están en `index.css` y, para el canvas, en `geometry.ts`.
+
+Atajos: `espacio` reproduce o pausa, `N` y `P` van a la jugada siguiente o anterior, `←` `→` saltan 5 s, `shift` + flecha avanza un frame. `?t=12.5` en la URL abre el partido en ese segundo. Al abrir se carga el último partido procesado. Sin backend o sin partidos, arranca con el de ejemplo.
 
 ## Asesor táctico
 

@@ -37,6 +37,7 @@ Registro de avance por fases. El número de cada fase encabeza sus commits: `06 
 - [x] API de partidos, frames, eventos, video y cola de procesamiento
 - [x] Asesor con Groq, respaldo en Gemini y caché
 - [x] Dashboard Ultrack con video, pizarra, línea de tiempo y modo demo
+- [x] Interfaz más clara: lista de jugadas con filtros, sin siglas y con rosado neón
 
 ### 04 · Dataset de partidos
 

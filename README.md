@@ -6,7 +6,7 @@
 
 **Convierte el video de un partido de Ultimate Frisbee en un mapa táctico.**
 
-![Estado](https://img.shields.io/badge/estado-en_desarrollo-D4FF3A?labelColor=0B0F19)
+![Estado](https://img.shields.io/badge/estado-en_desarrollo-FF3EA5?labelColor=150C22)
 ![Python](https://img.shields.io/badge/Python-3.11_|_3.12-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-CUDA-EE4C2C?logo=pytorch&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
@@ -15,7 +15,7 @@
 
 [Qué hace](#-qué-hace) · [Cómo funciona](#-cómo-funciona) · [Tecnologías](#-tecnologías) · [Pruébalo](#-pruébalo) · [Estado](#-estado)
 
-<img src="docs/capturas/ultrack-10.6.png" alt="Dashboard de Ultrack: video con tracking, pizarra táctica, probabilidad de gol y línea de tiempo" width="100%">
+<img src="docs/capturas/ultrack-10.6.png" alt="Dashboard de Ultrack: video con los jugadores marcados, cancha desde arriba, lista de jugadas y línea de tiempo" width="100%">
 
 <sub>El dashboard en modo demostración, con un partido sintético.</sub>
 
@@ -54,9 +54,9 @@ flowchart LR
 
 ### Leer una jugada
 
-<img src="docs/capturas/ultrack-19.8.png" alt="Un hammer interceptado: la probabilidad de gol cae de 0.77 a 0" width="100%">
+<img src="docs/capturas/ultrack-19.8.png" alt="Un hammer interceptado: la probabilidad de gol cae de 77 % a 0" width="100%">
 
-En este ejemplo de la demo, un *hammer* forzado cerca de la zona de gol termina en turnover. La probabilidad de anotar cae de 0,77 a 0 y el asesor señala la opción más segura.
+En este ejemplo de la demo, un *hammer* forzado cerca de la zona de gol termina en turnover. La probabilidad de anotar cae de 77 % a 0 y el asesor señala la opción más segura.
 
 <details>
 <summary><b>Glosario rápido</b></summary>

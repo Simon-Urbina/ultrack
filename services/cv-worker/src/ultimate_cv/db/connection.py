@@ -1,0 +1,54 @@
+"""Conexión a PostgreSQL local y escritura masiva con COPY (psycopg 3)."""
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable
+
+import psycopg
+
+from ultimate_cv.config import settings
+
+
+def connect() -> psycopg.Connection:
+    return psycopg.connect(settings.database_url)
+
+
+def create_match(conn: psycopg.Connection, title: str, video_path: str, fps: float, homography_json: str | None) -> int:
+    row = conn.execute(
+        "INSERT INTO matches (title, video_path, fps, homography_matrix, status) "
+        "VALUES (%s, %s, %s, %s, 'processing') RETURNING id",
+        (title, video_path, fps, homography_json),
+    ).fetchone()
+    conn.commit()
+    return row[0]
+
+
+def copy_tracking_frames(conn: psycopg.Connection, match_id: int, rows: Iterable[tuple]) -> None:
+    """rows: (frame_idx, timestamp_sec, disc_x, disc_y, players_list)."""
+    with conn.cursor() as cur:
+        with cur.copy(
+            "COPY tracking_frames (match_id, frame_idx, timestamp_sec, disc_x, disc_y, players) FROM STDIN"
+        ) as copy:
+            for frame_idx, ts, dx, dy, players in rows:
+                copy.write_row((match_id, frame_idx, ts, dx, dy, json.dumps(players)))
+    conn.commit()
+
+
+def insert_events(conn: psycopg.Connection, match_id: int, events) -> None:
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO game_events (match_id, event_type, throw_type, team, thrower_track_id, receiver_track_id,"
+            " start_frame, end_frame, origin_x, origin_y, dest_x, dest_y, distance_meters, flight_time_sec)"
+            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            [
+                (match_id, e.event_type, e.throw_type, e.team, e.thrower_track_id, e.receiver_track_id,
+                 e.start_frame, e.end_frame, *e.origin, *e.dest, round(e.distance_meters, 2), round(e.flight_time_sec, 3))
+                for e in events
+            ],
+        )
+    conn.commit()
+
+
+def set_status(conn: psycopg.Connection, match_id: int, status: str) -> None:
+    conn.execute("UPDATE matches SET status = %s WHERE id = %s", (status, match_id))
+    conn.commit()

@@ -1,0 +1,30 @@
+# Workspace de uv: un solo .venv en la raíz para apps/api y services/cv-worker.
+[project]
+name = "ultimate-vision"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = ["ultimate-api", "ultimate-cv"]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "services/cv-worker"]
+
+[tool.uv.sources]
+ultimate-api = { workspace = true }
+ultimate-cv = { workspace = true }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+# PyTorch con CUDA (la RTX 3060 necesita los wheels de CUDA, no los de CPU de PyPI).
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests", "services/cv-worker/tests"]

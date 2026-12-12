@@ -1,0 +1,37 @@
+"""Configuración leída de variables de entorno / .env en la raíz del repo."""
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+WORKER_ROOT = Path(__file__).resolve().parents[2]
+
+# Cancha reglamentaria WFDF: 100 m x 37 m, endzones de 18 m.
+FIELD_LENGTH_M = 100.0
+FIELD_WIDTH_M = 37.0
+ENDZONE_DEPTH_M = 18.0
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+
+    database_url: str = "postgresql://ultimate:ultimate@localhost:5432/ultimate_vision"
+
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash-lite"
+
+    detector_weights: str = "weights/yolo26s.pt"
+    pose_weights: str = "weights/yolo26s-pose.pt"
+    infer_width: int = 1280
+    batch_size: int = 4
+    flush_every_frames: int = 300
+    device: str = "cuda:0"
+
+    def weights_path(self, rel: str) -> Path:
+        p = Path(rel)
+        return p if p.is_absolute() else WORKER_ROOT / p
+
+
+settings = Settings()

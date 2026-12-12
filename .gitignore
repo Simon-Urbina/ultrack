@@ -1,0 +1,25 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Datos pesados
+services/cv-worker/weights/*
+!services/cv-worker/weights/.gitkeep
+data/
+videos/
+*.mp4
+*.mov
+runs/

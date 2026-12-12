@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { epvAt, eventAt, isHuck } from "./analysis";
+import { epvAt, eventAt, isHuck, isPass } from "./analysis";
 import { health, listMatches, loadMatch } from "./api";
 import { PlayList } from "./components/PlayList";
 import { TacticalBoard } from "./components/TacticalBoard";
@@ -167,11 +167,11 @@ const Key = ({ color, name }: { color: string; name: string }) => (
 
 /** Comparación de los dos equipos hasta el momento que se está viendo. */
 function TeamStats({ data, curFrame }: { data: MatchData; curFrame: number }) {
-  const st = { A: { pases: 0, hucks: 0, to: 0, dist: 0 }, B: { pases: 0, hucks: 0, to: 0, dist: 0 } };
+  const st = { A: { pases: 0, hucks: 0, to: 0, dist: 0, gain: [] as number[] }, B: { pases: 0, hucks: 0, to: 0, dist: 0, gain: [] as number[] } };
   for (const e of data.events) {
     if (!e.team || e.end_frame > curFrame) continue;
     const t = st[e.team];
-    if (e.event_type === "pass") { t.pases++; t.dist += e.distance_meters ?? 0; if (isHuck(e)) t.hucks++; }
+    if (isPass(e)) { t.pases++; t.dist += e.distance_meters ?? 0; if (isHuck(e)) t.hucks++; if (e.yards_gained_m != null) t.gain.push(e.yards_gained_m); }
     if (e.event_type === "turnover") t.to++;
   }
   const rows: [string, (t: typeof st.A) => string][] = [
@@ -179,6 +179,7 @@ function TeamStats({ data, curFrame }: { data: MatchData; curFrame: number }) {
     [`Hucks (${HUCK_MIN_M} m o más)`, (t) => String(t.hucks)],
     ["Turnovers", (t) => String(t.to)],
     ["Distancia media por pase", (t) => (t.pases ? `${fmtNum(t.dist / t.pases, 1)} m` : "Sin pases")],
+    ["Avance medio por pase", (t) => (t.gain.length ? `${fmtNum(t.gain.reduce((a, b) => a + b) / t.gain.length, 1)} m` : "Sin datos")],
   ];
   return (
     <table className="mx-4 w-[calc(100%-2rem)] text-[14px]">
@@ -248,7 +249,7 @@ function Transport({ pb, duration, onStep }: { pb: ReturnType<typeof usePlayback
       <span className="px-2 text-[14px]">{fmtClock(pb.time)} <span className="text-muted">de {fmtClock(duration)}</span></span>
       <span className="flex items-center gap-4 text-[13px] text-muted sm:ml-auto">
         <span className="hidden items-center gap-1.5 md:flex"><Icon kind="goal" /> Gol</span>
-        <span className="hidden items-center gap-1.5 md:flex"><Icon kind="huck" /> Huck</span>
+        <span className="hidden items-center gap-1.5 md:flex"><Icon kind="huck" /> Huck o pull</span>
         <span className="hidden items-center gap-1.5 md:flex"><Icon kind="turnover" /> Turnover</span>
         <label className="flex items-center gap-2">
           Velocidad

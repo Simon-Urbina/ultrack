@@ -16,14 +16,16 @@ export function possessions(events: GameEvent[]): Possession[] {
       out.push(cur);
     }
     cur.endFrame = Math.max(cur.endFrame, e.end_frame);
-    if (e.event_type === "pass") cur.passes++;
+    if (isPass(e)) cur.passes++;
     if (e.event_type === "turnover") cur.outcome = "turnover";
     if (e.event_type === "goal") cur.outcome = "goal";
   }
   return out;
 }
 
-export const isHuck = (e: GameEvent) => e.event_type === "pass" && (e.distance_meters ?? 0) >= HUCK_MIN_M;
+/** Un gol es un pase que se atrapa en la endzone. */
+export const isPass = (e: GameEvent) => e.event_type === "pass" || e.event_type === "goal";
+export const isHuck = (e: GameEvent) => isPass(e) && (e.distance_meters ?? 0) >= HUCK_MIN_M;
 
 export function isAlert(e: GameEvent, data: MatchData) {
   const drop = (e.epv_before ?? 0) - (e.epv_after ?? 0);
@@ -33,7 +35,7 @@ export function isAlert(e: GameEvent, data: MatchData) {
 /** Último evento lanzado en o antes del frame actual. */
 export function eventAt(events: GameEvent[], frame: number): GameEvent | undefined {
   let best: GameEvent | undefined;
-  for (const e of events) if (e.event_type !== "goal" && e.start_frame <= frame && (!best || e.start_frame >= best.start_frame)) best = e;
+  for (const e of events) if (e.start_frame <= frame && (!best || e.start_frame >= best.start_frame)) best = e;
   return best;
 }
 
@@ -42,7 +44,8 @@ export function epvAt(events: GameEvent[], frame: number): { value: number | nul
   const e = eventAt(events, frame);
   if (!e) return { value: null, team: null };
   const inFlight = frame < e.end_frame;
-  if (e.event_type === "turnover" && !inFlight) return { value: null, team: e.team === "A" ? "B" : "A" }; // EPV del rival aún sin calcular
+  if (e.event_type === "pull" && inFlight) return { value: null, team: null };
+  if ((e.event_type === "turnover" || e.event_type === "pull") && !inFlight) return { value: null, team: e.team === "A" ? "B" : "A" }; // EPV del rival aún sin calcular
   return { value: inFlight ? e.epv_before : e.epv_after, team: e.team };
 }
 

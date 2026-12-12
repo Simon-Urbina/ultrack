@@ -84,6 +84,7 @@ function Detail({ e, data, onAdvice }: { e: GameEvent; data: MatchData; onAdvice
   const advice = data.advice[e.id];
   const facts = [
     e.distance_meters != null && `${fmtNum(e.distance_meters, 1)} m`,
+    e.event_type !== "turnover" && e.yards_gained_m != null && `${e.yards_gained_m < 0 ? "retrocede" : "avanza"} ${fmtNum(Math.abs(e.yards_gained_m), 1)} m`,
     e.flight_time_sec != null && `${fmtNum(e.flight_time_sec, 1)} s en el aire`,
     e.throw_type && (THROW_LABEL[e.throw_type] ?? e.throw_type),
   ].filter(Boolean);

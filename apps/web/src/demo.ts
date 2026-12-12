@@ -99,18 +99,17 @@ export function buildDemo(): MatchData {
     const a = holds[i - 1], b = holds[i];
     const team = teamOf(a.id);
     const isTurn = teamOf(b.id) !== team;
+    const isGoal = i === holds.length - 1;
     const dist = Math.hypot(b.pt[0] - a.pt[0], b.pt[1] - a.pt[1]);
     events.push({
-      id: id++, event_type: isTurn ? "turnover" : "pass", throw_type: b.type, team,
+      id: id++, event_type: isTurn ? "turnover" : isGoal ? "goal" : "pass", throw_type: b.type, team,
       thrower_track_id: a.id, receiver_track_id: isTurn ? null : b.id,
       start_frame: Math.round(a.releaseT * FPS), end_frame: Math.round(b.catchT * FPS),
       origin_x: a.pt[0], origin_y: a.pt[1], dest_x: b.pt[0], dest_y: b.pt[1],
-      distance_meters: dist, flight_time_sec: b.flight,
-      epv_before: epv(team, a.pt[0]), epv_after: isTurn ? 0 : epv(team, b.pt[0]),
+      distance_meters: dist, flight_time_sec: b.flight, yards_gained_m: (b.pt[0] - a.pt[0]) * dirOf(team as "A" | "B"),
+      epv_before: epv(team, a.pt[0]), epv_after: isTurn ? 0 : isGoal ? 1 : epv(team, b.pt[0]),
     });
   }
-  const g = events[events.length - 1];
-  events.push({ ...g, id: id++, event_type: "goal", start_frame: g.end_frame, end_frame: g.end_frame, epv_before: 1, epv_after: 1 });
 
   const huckA = events.find((e) => e.thrower_track_id === 3)!;
   const turn = events.find((e) => e.event_type === "turnover")!;

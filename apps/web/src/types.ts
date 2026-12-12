@@ -34,6 +34,8 @@ export interface GameEvent {
   dest_y: number | null;
   distance_meters: number | null;
   flight_time_sec: number | null;
+  /** Metros hacia la endzone rival; negativo si el disco va hacia atrás. */
+  yards_gained_m: number | null;
   epv_before: number | null;
   epv_after: number | null;
 }

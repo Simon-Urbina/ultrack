@@ -54,12 +54,12 @@ const Marks = memo(function Marks({ data, dur, selectedId, onSelect }: { data: M
         ))}
       </div>
       <div className="relative h-7">
-        {data.events.filter((e) => isHuck(e) || e.event_type === "turnover" || e.event_type === "goal").map((e) => {
-          const label = isHuck(e) ? "Huck" : EVENT_LABEL[e.event_type];
+        {data.events.filter((e) => e.event_type !== "pass" || isHuck(e)).map((e) => {
+          const label = e.event_type === "pass" ? "Huck" : EVENT_LABEL[e.event_type];
           return (
             <button key={e.id} type="button" onClick={() => onSelect(e)} title={label} aria-label={`${label} en ${fmtClock(e.start_frame / data.fps)}`}
               className={`pointer-events-auto absolute top-0.5 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full ${selectedId === e.id ? "bg-line" : "hover:bg-line"}`}
-              style={{ left: pct(e.event_type === "turnover" ? e.end_frame : e.start_frame) }}>
+              style={{ left: pct(e.event_type === "turnover" || e.event_type === "goal" ? e.end_frame : e.start_frame) }}>
               <EventIcon e={e} />
             </button>
           );
@@ -78,7 +78,7 @@ const Marks = memo(function Marks({ data, dur, selectedId, onSelect }: { data: M
 export function EventIcon({ e }: { e: GameEvent }) {
   if (e.event_type === "goal") return <Icon kind="goal" style={{ color: e.team ? `rgb(${TEAM_RGB[e.team]})` : undefined }} />;
   if (e.event_type === "turnover") return <Icon kind="turnover" />;
-  return <Icon kind={isHuck(e) ? "huck" : "pass"} />;
+  return <Icon kind={isHuck(e) || e.event_type === "pull" ? "huck" : "pass"} />;
 }
 
 const SHAPES: Record<"goal" | "turnover" | "huck" | "pass", ReactNode> = {

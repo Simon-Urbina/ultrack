@@ -48,7 +48,7 @@ export function TacticalBoard({ data, frame }: { data: MatchData; frame: Trackin
     const cur = frame.frame_idx;
     const mem = VECTOR_MEMORY_SEC * data.fps;
     for (const e of data.events) {
-      if ((e.event_type !== "pass" && e.event_type !== "turnover") || e.origin_x == null || e.dest_x == null) continue;
+      if (e.origin_x == null || e.dest_x == null) continue;
       const inFlight = e.start_frame <= cur && cur < e.end_frame;
       const age = cur - e.end_frame;
       if (!inFlight && (age < 0 || age > mem)) continue;
@@ -119,7 +119,7 @@ function drawFlight(ctx: CanvasRenderingContext2D, e: GameEvent, X: (m: number) 
     }
   }
   if (huck || turnover) {
-    const label = turnover ? "Turnover" : `Huck de ${e.distance_meters!.toFixed(0)} m`;
+    const label = turnover ? "Turnover" : `${e.event_type === "pull" ? "Pull" : "Huck"} de ${e.distance_meters!.toFixed(0)} m`;
     const [mx, my] = q(progress < 1 ? progress : 0.5); // en vuelo la etiqueta acompaña la punta
     ctx.font = `700 14px ${DISPLAY}`;
     const w = ctx.measureText(label).width + 10;

@@ -35,7 +35,7 @@ export async function loadMatch(id: number): Promise<MatchData> {
     videoUrl: `/api/matches/${id}/video`,
     frames: [],
     events: events.map((e) => ({ ...e, origin_x: num(e.origin_x), origin_y: num(e.origin_y), dest_x: num(e.dest_x),
-      dest_y: num(e.dest_y), distance_meters: num(e.distance_meters), flight_time_sec: num(e.flight_time_sec),
+      dest_y: num(e.dest_y), distance_meters: num(e.distance_meters), flight_time_sec: num(e.flight_time_sec), yards_gained_m: num(e.yards_gained_m),
       epv_before: num(e.epv_before), epv_after: num(e.epv_after) })),
     advice: Object.fromEntries(adviceRows.map((a) => [a.event_id, a.advice])),
   };

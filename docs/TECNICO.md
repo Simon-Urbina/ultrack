@@ -1,0 +1,288 @@
+# Referencia técnica de Ultrack
+
+Todo lo que necesitas para moverte por el código. Para una introducción visual, ve al [README](../README.md); para el estado por fases, a [PENDIENTES](../PENDIENTES.md); para el porqué de las decisiones, a [ARQUITECTURA](ARQUITECTURA.md).
+
+**Contenido:** [Servicios y puertos](#servicios-y-puertos) · [Estructura](#estructura) · [Tecnologías](#tecnologías) · [Endpoints](#endpoints) · [Pipeline de visión](#pipeline-de-visión) · [Base de datos](#base-de-datos) · [Dashboard](#dashboard) · [Asesor táctico](#asesor-táctico) · [Videos](#videos) · [Scripts](#scripts) · [Configuración](#configuración) · [Pruebas](#pruebas) · [Límites conocidos](#límites-conocidos)
+
+## Servicios y puertos
+
+| Servicio | Dirección | Cómo arranca |
+|---|---|---|
+| Dashboard (Vite) | http://localhost:5173 | `npm run dev` en `apps/web` |
+| Backend (FastAPI) | http://localhost:8000 | `uv run uvicorn ultimate_api.app:app --reload --port 8000` |
+| Documentación interactiva de la API | http://localhost:8000/docs | la genera FastAPI |
+| PostgreSQL | `localhost:5432`, base `ultimate_vision`, rol `ultimate` | servicio de Windows |
+
+Vite redirige `/api/*` al backend. Con la variable de entorno `API_TARGET` apunta a otra dirección.
+
+## Estructura
+
+```text
+apps/
+  api/src/ultimate_api/app.py      Todos los endpoints
+  api/tests/                       Pruebas de la API
+  web/src/
+    App.tsx                        Distribución, marcador, transporte y atajos de teclado
+    api.ts                         Cliente HTTP; convierte los NUMERIC (llegan como texto) a número
+    analysis.ts                    Posesiones, hucks, alertas y EPV vigente
+    geometry.ts                    Medidas de cancha, colores y álgebra de homografías
+    usePlayback.ts                 Reloj único: manda el <video>, o un reloj propio en la demo
+    useCanvas.ts                   Canvas que se adapta al tamaño y a la densidad de pantalla
+    demo.ts                        Partido sintético, para usar el dashboard sin backend
+    types.ts                       Tipos, espejo de database/schema.sql
+    components/                    VideoStage, TacticalBoard, Timeline, AdvisorPanel, Logo
+services/cv-worker/
+  src/ultimate_cv/
+    config.py                      Lee .env; medidas de la cancha
+    pipeline.py                    Video → detección → tracking → eventos → base de datos
+    preprocess.py                  Decide qué tramos de una transmisión son toma general
+    calibration/homography.py      Píxeles ↔ metros
+    detectors/yolo.py              YOLO26 en FP16
+    tracking/tracker.py            ByteTrack y punto de apoyo del jugador
+    tracking/teams.py              Equipo según el color de la camiseta
+    events/state_machine.py        Pases, turnovers y goles
+    tactical/context.py            Jugada → JSON compacto para el LLM
+    tactical/advisor.py            Cliente de Groq y Gemini, con caché
+    tactical/epv.py                Interfaz del modelo EPV (sin entrenar)
+    db/connection.py               Conexión, COPY e inserciones
+  scripts/                         Herramientas de línea de comandos
+  tests/                           Pruebas de visión y eventos
+  weights/                         Pesos .pt (fuera de git)
+database/schema.sql                Tablas e índices
+data/                              Videos, dataset y resultados (fuera de git)
+```
+
+`apps/api` y `services/cv-worker` son un workspace de uv: comparten un solo `.venv` y un `uv.lock` en la raíz. La API importa `ultimate_cv` como paquete; no hay llamadas de red entre ambos.
+
+## Tecnologías
+
+### Visión y datos (Python 3.11 o 3.12)
+
+| Tecnología | Qué es | Para qué la usamos |
+|---|---|---|
+| PyTorch (CUDA 12.8) | Motor de redes neuronales | Ejecuta los modelos en la GPU. Se instala del índice `cu128`; el de PyPI no trae CUDA en Windows |
+| Ultralytics YOLO26 | Detector de objetos | Encuentra personas y disco en cada frame, en FP16 para caber en 6 GB |
+| supervision (ByteTrack) | Seguimiento multiobjeto | Mantiene el mismo id por jugador entre frames |
+| OpenCV | Visión clásica | Lee video, calcula la homografía, convierte a HSV y abre la ventana de calibración |
+| scikit-learn (KMeans) | Agrupamiento | Separa los colores de camiseta en dos equipos |
+| LightGBM | Árboles con gradient boosting | Modelo EPV en CPU. La interfaz existe, falta entrenarlo |
+| NumPy | Arreglos numéricos | Cajas, puntos y matrices |
+| psycopg 3 | Cliente de PostgreSQL | `COPY` para guardar frames en bloque |
+| pydantic-settings | Configuración tipada | Carga `.env` en `settings` |
+| SDK `openai` | Cliente HTTP de LLM | Habla con Groq y Gemini cambiando solo `base_url` |
+| FFmpeg (con NVENC) | Procesamiento de video | Muestrea y recorta las transmisiones |
+| yt-dlp | Descargador | Baja los partidos públicos |
+| uv | Gestor de paquetes | Entorno, dependencias y workspace |
+
+### Backend y base de datos
+
+| Tecnología | Para qué la usamos |
+|---|---|
+| FastAPI | Endpoints, validación con Pydantic y documentación automática |
+| Uvicorn | Servidor ASGI |
+| PostgreSQL 16 o superior | Partidos, trayectorias (JSONB), eventos y caché del asesor |
+
+### Dashboard
+
+| Tecnología | Para qué la usamos |
+|---|---|
+| React 19 | Interfaz |
+| TypeScript | Tipos compartidos con el esquema de la base |
+| Vite 7 | Servidor de desarrollo, proxy y build |
+| Tailwind CSS 4 | Estilos; los colores de marca están en `index.css` |
+| Canvas 2D | Overlay del video y pizarra táctica |
+| Fontsource | Barlow Condensed, Inter y JetBrains Mono servidas en local |
+
+## Endpoints
+
+Base: `http://localhost:8000`. No hay autenticación: el backend está pensado solo para `localhost`.
+
+| Método | Ruta | Devuelve |
+|---|---|---|
+| GET | `/api/health` | Estado y si hay un video procesándose |
+| GET | `/api/matches` | Partidos, del más reciente al más antiguo |
+| GET | `/api/matches/{id}` | Un partido, con su homografía |
+| GET | `/api/matches/{id}/frames?start=0&end=1800` | Posiciones por frame |
+| GET | `/api/matches/{id}/events` | Eventos ordenados por frame |
+| GET | `/api/matches/{id}/advice` | Análisis ya guardados; no llama al LLM |
+| GET | `/api/matches/{id}/video` | El MP4, con soporte de `Range` para poder saltar |
+| POST | `/api/events/{id}/advice` | Análisis táctico de un evento; llama al LLM si no está en caché |
+| POST | `/api/matches/process` | Pone a procesar un video calibrado |
+
+**Frames.** Cada petición abarca como máximo 1800 números de frame a partir de `start` (30 s a 60 fps); ambos extremos se incluyen.
+
+```json
+[{"frame_idx": 0, "timestamp_sec": "0.000", "disc_x": "40.10", "disc_y": "18.00",
+  "players": [{"id": 3, "team": "A", "x": 40.5, "y": 18.2}]}]
+```
+
+**Procesar un video.** Responde `202` de inmediato. El avance se consulta en `status` del partido.
+
+```json
+{"video_path": "C:/ruta/partido.mp4", "title": "Final 2026"}
+```
+
+| Código | Cuándo |
+|---|---|
+| 400 | El video no existe o le falta `<video>.homography.json` |
+| 404 | Partido, evento o archivo de video inexistente |
+| 409 | Ya hay un video en la GPU (solo se procesa uno a la vez) |
+| 422 | Cuerpo o parámetros con formato inválido |
+| 503 | Sin clave de LLM, o ningún proveedor respondió |
+
+## Pipeline de visión
+
+`pipeline.process_video(video, título, homografía)` trabaja por streaming: nunca carga el video completo en memoria.
+
+| Paso | Módulo | Detalle |
+|---|---|---|
+| 1. Leer | `iter_batches` | Lotes de `BATCH_SIZE` frames |
+| 2. Detectar | `YoloDetector` | YOLO26s a `INFER_WIDTH` px, FP16, confianza mínima 0,25 |
+| 3. Seguir | `PlayerTracker` | ByteTrack solo con personas |
+| 4. Equipos | `TeamClassifier` | Color HSV medio del torso sin pasto; KMeans de 2 grupos ajustado tras 60 frames. Antes de eso, el equipo es `?` |
+| 5. Proyectar | `project_points` | Centro inferior de la caja → metros |
+| 6. Eventos | `PossessionStateMachine` | Ver abajo |
+| 7. Guardar | `copy_tracking_frames` | `COPY` cada `FLUSH_EVERY_FRAMES` frames |
+
+**Coordenadas.** Cancha de 100 × 37 m con endzones de 18 m. `x = 0` es la línea de fondo izquierda y `y = 0` la banda superior de la imagen. La homografía sale de las 4 esquinas exteriores: superior izquierda, superior derecha, inferior derecha, inferior izquierda.
+
+**Reglas de eventos.** Un jugador tiene el disco si es el más cercano, a 1,5 m o menos, durante 3 frames seguidos. Cuando cambia el poseedor:
+
+- mismo equipo → `pass`; si recibe en la endzone que ataca → `goal`
+- equipo contrario → `turnover`
+
+Se asume que el equipo A ataca hacia `x` creciente durante todo el video.
+
+## Base de datos
+
+DDL en [`database/schema.sql`](../database/schema.sql).
+
+```mermaid
+erDiagram
+    matches ||--o{ tracking_frames : "una fila por frame"
+    matches ||--o{ game_events : "pases, turnovers, goles"
+    matches ||--o{ tactical_advice : "análisis en caché"
+    game_events |o--o{ tactical_advice : "explica"
+    matches {
+        int id PK
+        varchar title
+        text video_path
+        numeric fps
+        jsonb homography_matrix
+        varchar status
+    }
+    tracking_frames {
+        int match_id PK
+        int frame_idx PK
+        numeric disc_x
+        numeric disc_y
+        jsonb players
+    }
+    game_events {
+        int id PK
+        varchar event_type
+        varchar throw_type
+        char team
+        numeric distance_meters
+        numeric flight_time_sec
+        numeric epv_before
+        numeric epv_after
+    }
+    tactical_advice {
+        int id PK
+        char prompt_hash UK
+        varchar provider
+        text advice
+        int tokens_used
+    }
+```
+
+Borrar un partido borra en cascada sus frames, eventos y análisis. `status` pasa de `processing` a `done` o `error`.
+
+El pipeline todavía no rellena `throw_type`, `yards_gained_m`, `epv_before`, `epv_after`, los nombres de los equipos ni `has_disc` en `players`.
+
+## Dashboard
+
+| Zona | Componente | Muestra |
+|---|---|---|
+| Video | `VideoStage` | Video local con anillos por jugador y estela del disco (metros → píxeles con H⁻¹) |
+| Pizarra | `TacticalBoard` | Vista cenital de la cancha y último lanzamiento |
+| Línea de tiempo | `Timeline` | Posesiones, hucks (25 m o más), turnovers y alertas |
+| Asesor | `AdvisorPanel` | EPV, datos del lanzamiento y análisis del LLM |
+
+Atajos: `espacio` reproduce o pausa, `←` `→` saltan 5 s, `shift` + flecha avanza un frame. `?t=12.5` en la URL abre el partido en ese segundo. Sin backend, el dashboard arranca con el partido de demostración.
+
+## Asesor táctico
+
+1. El usuario pulsa el botón de análisis sobre un evento.
+2. `build_context` resume la jugada: origen, destino, distancia, EPV y posiciones de ataque y defensa.
+3. Se calcula el sha256 de ese JSON. Si ya está en `tactical_advice`, se devuelve sin gastar tokens.
+4. Si no, se llama a Groq (`openai/gpt-oss-120b`). Si responde con un error HTTP y hay clave de Gemini, se prueba con Gemini.
+5. La respuesta se guarda.
+
+Solo salen del equipo las coordenadas y los datos de la jugada. El video nunca se envía.
+
+## Videos
+
+`data/` está fuera de git. Son 19 partidos públicos a 1080p y sin audio, con unas 33 h de transmisión de las que quedan unas 11,8 h de juego.
+
+```text
+data/videos/
+  crudos/                                 Transmisiones originales
+  entrenamiento/{open,femenino,mixto}/    16 partidos limpios
+  prueba/{open,femenino,mixto}/           3 partidos, uno por división, que nunca se usan para entrenar
+```
+
+**Limpieza.** `limpiar_videos.py` toma 2 muestras por segundo y conserva las que tienen al menos 30 % de pasto, 3 personas o más y ninguna más alta que el 28 % del cuadro. Suaviza con una ventana de 5 muestras, une huecos de hasta 1 s y descarta tramos de menos de 4 s. El rango de pasto incluye pasto seco.
+
+Cada `<partido>.segmentos.json` guarda los rangos en segundos del video original, para poder volver al crudo.
+
+## Scripts
+
+Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script>`.
+
+| Script | Qué hace |
+|---|---|
+| `check_gpu.py` | Comprueba que PyTorch ve la GPU y que FP16 funciona |
+| `limpiar_videos.py [--solo nombre] [--analizar]` | Recorta las transmisiones a toma general. Reanudable |
+| `calibrate.py video.mp4 [--frame N]` | Marca las 4 esquinas y guarda `<video>.homography.json` |
+| `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
+| `process_video.py video.mp4 --title "..."` | Pipeline completo hacia PostgreSQL |
+
+## Configuración
+
+Copia `.env.example` a `.env`. Nunca subas `.env`.
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://ultimate:…@localhost:5432/ultimate_vision` | Conexión a PostgreSQL |
+| `GROQ_API_KEY` | vacío | Asesor táctico |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Modelo principal |
+| `GEMINI_API_KEY` | vacío | Respaldo opcional |
+| `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Modelo de respaldo |
+| `DETECTOR_WEIGHTS` | `weights/yolo26s.pt` | Pesos del detector, relativos a `services/cv-worker` |
+| `POSE_WEIGHTS` | `weights/yolo26s-pose.pt` | Reservado para la fase de pose |
+| `INFER_WIDTH` | `1280` | Tamaño de inferencia |
+| `BATCH_SIZE` | `4` | Frames por lote |
+| `FLUSH_EVERY_FRAMES` | `300` | Cada cuántos frames se escribe en la base |
+| `DEVICE` | `cuda:0` | GPU |
+
+## Pruebas
+
+```powershell
+uv run pytest
+```
+
+```powershell
+npm run build --prefix apps/web
+```
+
+Las pruebas cubren homografía, filtro de tomas, máquina de eventos y validaciones de la API. No cubren todavía el pipeline completo con un video real ni el dashboard.
+
+## Límites conocidos
+
+- **Cámara móvil.** La homografía se calcula una vez por video. En las transmisiones la cámara panea y hace zoom, así que las posiciones en metros solo valen con cámara fija. Es la fase 07.
+- **Cortes.** Los videos limpios unen tramos separados. El seguimiento y la posesión no se reinician en cada corte.
+- **Disco.** Los pesos actuales son los genéricos de COCO. Entrenar los propios es la fase 06.
+- **Cambio de lado.** La dirección de ataque no cambia después de cada gol.
+- **Partidos largos.** El dashboard descarga todos los frames al abrir un partido.

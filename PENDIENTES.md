@@ -1,0 +1,108 @@
+# Pendientes
+
+Registro de avance por fases. El número de cada fase encabeza sus commits: `06 - Descripción`.
+
+**Ahora:** fase 06, entrenar un detector que encuentre el disco de forma confiable.
+
+| Fase | Tema | Estado |
+|---|---|---|
+| [01](#01--base-del-proyecto) | Base del proyecto | ✅ Hecho |
+| [02](#02--calibración-con-cámara-fija) | Calibración con cámara fija | ✅ Hecho |
+| [03](#03--backend-y-dashboard) | Backend y dashboard | ✅ Hecho |
+| [04](#04--dataset-de-partidos) | Dataset de partidos | ✅ Hecho |
+| [05](#05--documentación) | Documentación | ✅ Hecho |
+| [06](#06--detector-propio) | Detector propio de jugadores y disco | 🔨 En curso |
+| [07](#07--cámara-móvil) | Calibración con cámara móvil | ⏳ Por hacer |
+| [08](#08--primer-partido-real-completo) | Primer partido real completo | ⏳ Por hacer |
+| [09](#09--eventos-completos) | Eventos completos | ⏳ Por hacer |
+| [10](#10--pose-y-tipo-de-lanzamiento) | Pose y tipo de lanzamiento | ⏳ Por hacer |
+| [11](#11--probabilidad-de-gol-epv) | Probabilidad de gol (EPV) | ⏳ Por hacer |
+| [12](#12--asesor-con-datos-reales) | Asesor con datos reales | ⏳ Por hacer |
+
+## ✅ Hecho
+
+### 01 · Base del proyecto
+
+- [x] Monorepo con un solo entorno de Python (uv) y PyTorch con CUDA
+- [x] Esquema de PostgreSQL y rol propio de la aplicación
+- [x] Código base del pipeline: detección, seguimiento, equipos y guardado
+
+### 02 · Calibración con cámara fija
+
+- [x] Marcar las 4 esquinas y convertir píxeles a metros
+- [x] Prueba visual con video anotado y minimapa
+
+### 03 · Backend y dashboard
+
+- [x] API de partidos, frames, eventos, video y cola de procesamiento
+- [x] Asesor con Groq, respaldo en Gemini y caché
+- [x] Dashboard Ultrack con video, pizarra, línea de tiempo y modo demo
+
+### 04 · Dataset de partidos
+
+- [x] 19 partidos descargados: 16 de entrenamiento y 3 de prueba
+- [x] Filtro que conserva las tomas generales, también con pasto seco
+- [x] De unas 33 h de transmisión a unas 11,8 h útiles
+
+### 05 · Documentación
+
+- [x] README, pendientes y referencia técnica
+- [x] Repositorio git con commits por fase
+
+## 🔨 En curso
+
+### 06 · Detector propio
+
+El modelo genérico ve bien a las personas, pero no distingue jugadores de público y casi no reconoce el disco.
+
+- [ ] Extraer frames variados de los 16 partidos de entrenamiento
+- [ ] Preetiquetar a los jugadores de forma automática
+- [ ] Herramienta para marcar el disco con un clic
+- [ ] **Simón:** marcar el disco en los primeros 500 frames
+- [ ] Entrenar la primera versión y medirla
+- [ ] Usarla para etiquetar el resto, corregir los fallos y reentrenar
+- [ ] Medir la versión final en los 3 partidos de prueba
+
+## ⏳ Por hacer
+
+### 07 · Cámara móvil
+
+En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha entera. Una sola calibración por video no sirve.
+
+- [ ] Detectar los cortes entre tomas
+- [ ] Seguir el movimiento de cámara y actualizar la homografía en cada frame
+- [ ] Corregir la deriva con las líneas de la cancha
+- [ ] Guardar la homografía por frame y usarla en el dashboard
+- [ ] Medir el error en metros
+
+### 08 · Primer partido real completo
+
+- [ ] Procesar un partido de principio a fin y verlo en el dashboard
+- [ ] Reiniciar seguimiento y posesión en cada corte
+- [ ] Excluir público, banca y árbitros
+- [ ] Guardar los nombres de los equipos y quién tiene el disco
+- [ ] Cargar los frames por partes en partidos largos
+
+### 09 · Eventos completos
+
+- [ ] Reconocer el pull
+- [ ] Cambiar la dirección de ataque después de cada gol
+- [ ] Calcular el avance neto de cada pase
+- [ ] Comparar los eventos detectados con un conteo manual
+
+### 10 · Pose y tipo de lanzamiento
+
+- [ ] Estimar la pose del jugador que lanza
+- [ ] Grabar 20 a 30 repeticiones por tipo de lanzamiento
+- [ ] Entrenar el clasificador: backhand, forehand, hammer y scoober
+
+### 11 · Probabilidad de gol (EPV)
+
+- [ ] Procesar los partidos para reunir pases reales (meta: 15.000)
+- [ ] Entrenar el modelo y comprobar que sus probabilidades son fiables
+- [ ] Guardar el EPV de antes y después de cada lanzamiento
+
+### 12 · Asesor con datos reales
+
+- [ ] Incluir las opciones de pase en el contexto
+- [ ] Revisar los consejos con alguien que entrene Ultimate

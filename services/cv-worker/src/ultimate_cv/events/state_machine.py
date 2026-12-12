@@ -83,6 +83,11 @@ class PossessionStateMachine:
         self._pulling = scorer
         return [GameEvent("goal", scorer, None, None, frame_idx, frame_idx)]
 
+    def receiving(self, team: str) -> None:
+        """El marcador señala que este equipo recibe el pull: abre el partido, la segunda parte o un punto."""
+        if not (self._holder and self._holder.team == team):  # si ya lo tiene, el pull ya pasó
+            self._pulling = "B" if team == "A" else "A"
+
     @property
     def awaiting_score(self) -> bool:
         """Hay un gol visto que todavía puede quedar en un simple pase."""

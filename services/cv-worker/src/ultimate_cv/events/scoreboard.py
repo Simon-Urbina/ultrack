@@ -16,6 +16,7 @@ from ultimate_cv.events.digits import ScoreSlots, locate_score
 
 # (x0, y0, x1, y1) en 1920x1080
 LEFT_BOX, RIGHT_BOX, PERIOD_BOX = (783, 962, 868, 1016), (1300, 962, 1385, 1016), (1403, 962, 1487, 1018)
+ARROW_BOXES = {"left": (877, 985, 882, 996), "right": (1393, 985, 1399, 996)}  # punta blanca junto a los puntos
 DIGIT_H, DIGIT_W = 46, 44
 DIGIT_MIN_HEIGHT = 39  # los dígitos miden de 41 a 43 px de alto
 MAX_DIFF = 0.1         # fracción de píxeles distintos de la plantilla
@@ -47,6 +48,12 @@ def read_score(frame: np.ndarray) -> Score | None:
         return None
     left, right = _number(_crop(frame, LEFT_BOX)), _number(_crop(frame, RIGHT_BOX))
     return None if left is None or right is None else Score(left, right, half + 1)
+
+
+def read_receiver(frame: np.ndarray) -> str | None:
+    """Lado del marcador de Ultiworld ("left" o "right") que señala la flecha: el equipo que recibe el pull de este punto."""
+    lit = [side for side, box in ARROW_BOXES.items() if _crop(frame, box).min() > 215]
+    return lit[0] if len(lit) == 1 else None
 
 
 def find_reader(video_path: str) -> Callable[[np.ndarray], Score | None]:

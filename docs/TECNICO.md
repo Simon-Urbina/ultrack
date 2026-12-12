@@ -253,9 +253,11 @@ El marcador de Ultiworld (14 de los 19 partidos) se lee con plantillas. En cualq
 
 Un gol detectado por el disco queda pendiente hasta que el marcador lo suma. Si pasan 30 s y el marcador sigue igual, o el punto fue del otro equipo, se guarda como pase. Si la transmisión corrige un punto ya dado (por ejemplo, de 4-5 a 5-4), el gol anterior no se cambia.
 
+La flecha blanca del marcador de Ultiworld señala a quien recibe el pull. Con ella se reconoce el que abre el partido y el de la segunda parte, que no siempre hace quien anotó el último punto. Necesita `light_score`. En los demás marcadores, el primer pull no se reconoce.
+
 `events/calls.py` lee los avisos que Ultiworld pone sobre el reloj y los guarda como eventos sin equipo: `foul`, `pick`, `travel`, `violation`, `offsides`, `injury` y `call` (llamada sin detallar). No hay aviso de stall out.
 
- `has_disc` solo aparece en `players` para quien tiene el disco.
+`has_disc` solo aparece en `players` para quien tiene el disco.
 
 ## Dashboard
 

@@ -1,7 +1,7 @@
 import numpy as np
 
-from ultimate_cv.events.scoreboard import (DIGITS, LEFT_BOX, PERIOD_BOX, PERIODS, RIGHT_BOX, Score, ScoreTracker,
-                                           read_score)
+from ultimate_cv.events.scoreboard import (ARROW_BOXES, DIGITS, LEFT_BOX, PERIOD_BOX, PERIODS, RIGHT_BOX, Score, ScoreTracker,
+                                           read_receiver, read_score)
 
 
 def _frame(left: str, right: str, half: int, dark_text=False):
@@ -54,3 +54,11 @@ def test_sides_flip_with_each_point_and_reverse_at_half_time():
     assert t.flipped
     _play(t, 600, 3, Score(2, 1, 2))
     assert not t.flipped
+
+
+def test_arrow_marks_who_receives():
+    frame = _frame("0", "0", 1)
+    assert read_receiver(frame) is None
+    x0, y0, x1, y1 = ARROW_BOXES["right"]
+    frame[y0:y1, x0:x1] = 255
+    assert read_receiver(frame) == "right"

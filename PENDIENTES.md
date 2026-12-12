@@ -109,7 +109,7 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [ ] Cambiar el gol ya guardado cuando la transmisión corrige el marcador
 - [ ] Decidir sin marcador si hubo punto, con las señas de los jugadores (necesita la pose de la fase 10)
 - [ ] Reconocer el stall out, que la transmisión no avisa: conteo de 10 s del defensor y cambio de posesión sin pase
-- [ ] Reconocer el pull que abre el partido. La flecha del marcador señala a quien recibe
+- [x] Saber quién hace el pull que abre el partido y la segunda parte, con la flecha del marcador de Ultiworld
 - [ ] Comprobar los turnovers con el aviso «BREAK CHANCE» del marcador
 - [ ] Comparar los eventos detectados con un conteo manual
 

@@ -17,7 +17,8 @@ from ultimate_cv.config import settings
 from ultimate_cv.db import connection as db
 from ultimate_cv.detectors.yolo import DISC_CLASSES, PERSON_CLASS, Detections, YoloDetector
 from ultimate_cv.events.calls import CallTracker, read_call
-from ultimate_cv.events.scoreboard import Score, ScoreTracker, find_reader
+from ultimate_cv.events.scoreboard import Score, ScoreTracker, find_reader, read_receiver
+from ultimate_cv.events.scoreboard import read_score as read_ultiworld
 from ultimate_cv.events.state_machine import GameEvent, PossessionStateMachine
 from ultimate_cv.tracking.teams import TeamClassifier, torso_color
 from ultimate_cv.tracking.tracker import PlayerTracker, foot_points
@@ -106,7 +107,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
     sm = PossessionStateMachine(fps=fps, attack_direction=ATTACK[light_attacks])
     read_score = find_reader(video_path) if light_attacks or light_score else lambda frame: None
     scoreboard, score_step = ScoreTracker(fps), max(1, round(SCORE_EVERY_SEC * fps))
-    calls = CallTracker(fps)
+    calls, receiver = CallTracker(fps), None
 
     with db.connect() as conn:
         match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None,
@@ -126,6 +127,12 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                             events.extend(sm.score_changed(fidx, scoring_team(change, light_score), direction))
                         elif reading and reading == scoreboard.score:
                             sm.score_unchanged(fidx)
+                        at_start = scoreboard.score is None and reading and reading.total == 0
+                        if light_score and read_score is read_ultiworld and (at_start or (reading and reading == scoreboard.score)):
+                            side = read_receiver(frame)
+                            if side and side != receiver:
+                                receiver = side
+                                sm.receiving("A" if side == light_score else "B")
                         if call := calls.update(fidx, read_call(frame)):
                             events.append(GameEvent(call, None, None, None, fidx, fidx))
                     homography = projector.at(fidx)

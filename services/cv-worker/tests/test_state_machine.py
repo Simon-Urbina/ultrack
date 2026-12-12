@@ -118,3 +118,14 @@ def test_a_point_for_the_other_team_replaces_the_goal():
     (goal,) = _hold(sm, 30, (90, 18), [{"id": 2, "team": "A", "x": 90, "y": 18}])
     (real,) = sm.score_changed(100, "B", {"A": -1, "B": 1})
     assert goal.event_type == "pass" and (real.event_type, real.team) == ("goal", "B")
+
+
+def test_the_arrow_opens_the_game_with_a_pull():
+    sm = PossessionStateMachine(fps=10)
+    sm.receiving("B")
+    _hold(sm, 10, (20, 18), [{"id": 1, "team": "A", "x": 20, "y": 18}])
+    pull = _hold(sm, 40, (80, 18), [{"id": 8, "team": "B", "x": 80, "y": 18}])
+    assert [(e.event_type, e.team) for e in pull] == [("pull", "A")]
+    # Con el disco ya en manos de quien recibe, la flecha llega tarde y no borra sus pases
+    sm.receiving("B")
+    assert [e.event_type for e in _hold(sm, 60, (70, 18), [{"id": 9, "team": "B", "x": 70, "y": 18}])] == ["pass"]

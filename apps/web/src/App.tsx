@@ -165,21 +165,23 @@ const Key = ({ color, name }: { color: string; name: string }) => (
   <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />{name}</span>
 );
 
+const mean = (v: number[]) => (v.length ? `${fmtNum(v.reduce((a, b) => a + b) / v.length, 1)} m` : "Sin datos");
+
 /** Comparación de los dos equipos hasta el momento que se está viendo. */
 function TeamStats({ data, curFrame }: { data: MatchData; curFrame: number }) {
-  const st = { A: { pases: 0, hucks: 0, to: 0, dist: 0, gain: [] as number[] }, B: { pases: 0, hucks: 0, to: 0, dist: 0, gain: [] as number[] } };
+  const st = { A: { pases: 0, hucks: 0, to: 0, dist: [] as number[], gain: [] as number[] }, B: { pases: 0, hucks: 0, to: 0, dist: [] as number[], gain: [] as number[] } };
   for (const e of data.events) {
     if (!e.team || e.end_frame > curFrame) continue;
     const t = st[e.team];
-    if (isPass(e)) { t.pases++; t.dist += e.distance_meters ?? 0; if (isHuck(e)) t.hucks++; if (e.yards_gained_m != null) t.gain.push(e.yards_gained_m); }
+    if (isPass(e)) { t.pases++; if (e.distance_meters != null) t.dist.push(e.distance_meters); if (isHuck(e)) t.hucks++; if (e.yards_gained_m != null) t.gain.push(e.yards_gained_m); }
     if (e.event_type === "turnover") t.to++;
   }
   const rows: [string, (t: typeof st.A) => string][] = [
     ["Pases completados", (t) => String(t.pases)],
     [`Hucks (${HUCK_MIN_M} m o más)`, (t) => String(t.hucks)],
     ["Turnovers", (t) => String(t.to)],
-    ["Distancia media por pase", (t) => (t.pases ? `${fmtNum(t.dist / t.pases, 1)} m` : "Sin pases")],
-    ["Avance medio por pase", (t) => (t.gain.length ? `${fmtNum(t.gain.reduce((a, b) => a + b) / t.gain.length, 1)} m` : "Sin datos")],
+    ["Distancia media por pase", (t) => mean(t.dist)],
+    ["Avance medio por pase", (t) => mean(t.gain)],
   ];
   return (
     <table className="mx-4 w-[calc(100%-2rem)] text-[14px]">

@@ -100,8 +100,11 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Reconocer el pull: lanzamiento de 25 m o más del equipo que acaba de anotar
 - [x] Cambiar la dirección de ataque después de cada gol
 - [x] Calcular el avance neto de cada pase
-- [ ] Comprobar goles y pulls en un partido real (por ahora solo con pruebas simuladas)
-- [ ] Corregir la dirección de ataque con el marcador si se pierde un gol, y en el medio tiempo
+- [ ] Comprobar en un partido real los goles y pulls que se detectan por el disco (por ahora solo con pruebas simuladas)
+- [x] Leer el marcador de la transmisión: corrige la dirección de ataque y suma los goles que no se vieron (14 de 19 partidos)
+- [ ] Leer el marcador de los otros 5 partidos, que usan otros diseños
+- [ ] Reconocer el pull que abre el partido. La flecha del marcador señala a quien recibe
+- [ ] Comprobar los turnovers con el aviso «BREAK CHANCE» del marcador
 - [ ] Comparar los eventos detectados con un conteo manual
 
 ### 10 · Pose y tipo de lanzamiento

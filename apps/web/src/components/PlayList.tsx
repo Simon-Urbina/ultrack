@@ -73,7 +73,7 @@ export const PlayList = memo(function PlayList({ data, current, onSelect, onAdvi
 });
 
 function describe(e: GameEvent): string {
-  if (e.event_type === "goal") return `Gol de #${e.receiver_track_id ?? "?"}`;
+  if (e.event_type === "goal") return e.receiver_track_id == null ? "Gol" : `Gol de #${e.receiver_track_id}`;
   if (e.event_type === "turnover") return `Turnover de #${e.thrower_track_id ?? "?"}`;
   return `${isHuck(e) ? "Huck" : EVENT_LABEL[e.event_type]} de #${e.thrower_track_id ?? "?"} a #${e.receiver_track_id ?? "?"}`;
 }
@@ -100,8 +100,9 @@ function Detail({ e, data, onAdvice }: { e: GameEvent; data: MatchData; onAdvice
     <div className="space-y-3 px-3 pb-3 text-[14px]">
       {facts.length > 0 && <p className="text-muted">{facts.join(", ")}</p>}
       {e.epv_before != null && e.epv_after != null && <GoalChance before={e.epv_before} after={e.epv_after} />}
+      {e.origin_x == null && <p className="text-muted">Lo dice el marcador de la transmisión: no se vio el pase.</p>}
       {advice ? <p className="max-w-[65ch] leading-relaxed">{advice}</p>
-        : data.id !== "demo" && (
+        : data.id !== "demo" && e.origin_x != null && (
           <button type="button" onClick={analyze} disabled={loading}
             className="neon rounded-md px-4 py-2 disabled:opacity-60">
             {loading ? "Analizando…" : "Analizar esta jugada"}

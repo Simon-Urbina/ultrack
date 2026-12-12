@@ -46,6 +46,7 @@ services/cv-worker/
     tracking/tracker.py            Mismo número por jugador, siguiéndolo en metros
     tracking/teams.py              Equipo según el color de la camiseta
     events/state_machine.py        Pases, turnovers y goles
+    events/scoreboard.py            Lee el marcador de la transmisión
     tactical/context.py            Jugada → JSON compacto para el LLM
     tactical/advisor.py            Cliente de Groq y Gemini, con caché
     tactical/epv.py                Interfaz del modelo EPV (sin entrenar)
@@ -112,7 +113,7 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 | GET | `/api/matches/{id}/advice` | Análisis ya guardados; no llama al LLM |
 | GET | `/api/matches/{id}/video` | El MP4, con soporte de `Range` para poder saltar |
 | POST | `/api/events/{id}/advice` | Análisis táctico de un evento; llama al LLM si no está en caché |
-| POST | `/api/matches/process` | Pone a procesar un video calibrado. Recibe `video_path`, `title` y, si se quiere, `light_team`, `dark_team` y `light_attacks` (`left` o `right`) |
+| POST | `/api/matches/process` | Pone a procesar un video calibrado. Recibe `video_path`, `title` y, si se quiere, `light_team`, `dark_team`, `light_attacks` y `light_score` (estos dos, `left` o `right`) |
 
 **Frames.** Cada petición abarca como máximo 1800 números de frame a partir de `start` (30 s a 60 fps); ambos extremos se incluyen.
 
@@ -244,7 +245,9 @@ erDiagram
 
 Borrar un partido borra en cascada sus frames, eventos y análisis. `status` pasa de `processing` a `done` o `error`.
 
-El pipeline todavía no rellena `throw_type`, `epv_before` ni `epv_after`. `yards_gained_m` son metros hacia la endzone rival, y queda vacío si no se indicó la dirección de ataque. Esa dirección se invierte con cada gol detectado: si se pierde un gol, o al pasar el medio tiempo, queda al revés. `has_disc` solo aparece en `players` para quien tiene el disco.
+El pipeline todavía no rellena `throw_type`, `epv_before` ni `epv_after`. `yards_gained_m` son metros hacia la endzone rival, y queda vacío si no se indicó la dirección de ataque. La dirección sale del marcador de la transmisión (`events/scoreboard.py`), que se lee cada medio segundo: cambia con cada punto, y la segunda parte empieza al contrario que el partido. Un punto que suma el marcador sin que se viera el gol se guarda como gol sin jugadores ni posición. Los marcadores de repeticiones y resúmenes se ignoran porque duran poco.
+
+Solo se reconoce el marcador de Ultiworld, que usan 14 de los 19 partidos. En los demás la dirección se invierte con cada gol detectado: si se pierde uno, o al pasar el medio tiempo, queda al revés. `has_disc` solo aparece en `players` para quien tiene el disco.
 
 ## Dashboard
 
@@ -312,7 +315,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
 | `calibrar_movil.py video.mp4` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
-| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro al empezar; sin él no se reconocen goles ni avances |
+| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está; sin él no se suman los goles que no se vieron |
 
 ## Configuración
 

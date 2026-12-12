@@ -1,8 +1,11 @@
-"""Máquina de estados de posesión: detecta pases, turnovers y goles.
+"""Máquina de estados de posesión: detecta pases, turnovers, goles y pulls.
 
 Entrada por frame: posición del disco (m) y jugadores [{id, team, x, y}].
 Un jugador "tiene" el disco si está a menos de POSSESSION_RADIUS_M durante
 MIN_HOLD_FRAMES frames seguidos.
+
+Tras un gol los equipos cambian de lado y saca (pull) el que anotó. Hasta que el rival tenga el disco no hay juego:
+lo que pase antes es gente llevándolo a la línea.
 """
 from __future__ import annotations
 
@@ -13,11 +16,12 @@ from ultimate_cv.config import ENDZONE_DEPTH_M, FIELD_LENGTH_M
 
 POSSESSION_RADIUS_M = 1.5
 MIN_HOLD_FRAMES = 3
+PULL_MIN_M = 25.0  # menos que esto es alguien pasándole el disco al rival con la mano
 
 
 @dataclass
 class GameEvent:
-    event_type: str                  # pass | turnover | goal
+    event_type: str                  # pass | turnover | goal | pull
     team: str
     thrower_track_id: int
     receiver_track_id: int | None
@@ -27,6 +31,7 @@ class GameEvent:
     dest: tuple[float, float]
     flight_time_sec: float
     throw_type: str | None = None
+    yards_gained_m: float | None = None  # avance hacia la endzone rival; None si no se sabe hacia dónde ataca
 
     @property
     def distance_meters(self) -> float:
@@ -45,10 +50,13 @@ class _Holder:
 @dataclass
 class PossessionStateMachine:
     fps: float
-    attack_direction: dict[str, int] = field(default_factory=lambda: {"A": 1, "B": -1})
+    # shortcut: solo cambia al detectar un gol; un gol perdido, uno falso o el medio tiempo la dejan al revés.
+    # Cuando se lea el marcador de la transmisión, corregirla con él.
+    attack_direction: dict[str, int] = field(default_factory=dict)  # 1 = hacia x = 100; vacío = no se sabe
     _holder: _Holder | None = None
     _candidate: tuple[int, str, int] | None = None   # (track_id, team, frames_cerca)
     _release: tuple[int, tuple[float, float]] | None = None
+    _pulling: str | None = None  # quien anotó y todavía no ha sacado
 
     def reset(self) -> None:
         """En un corte no se sabe qué pasó entre las dos tomas: se olvida quién tenía el disco."""
@@ -60,9 +68,10 @@ class PossessionStateMachine:
         return h.track_id if h and self._release is None and frame_idx - h.last_frame <= self.fps else None
 
     def _in_attacking_endzone(self, team: str, x: float) -> bool:
-        if self.attack_direction.get(team, 1) > 0:
-            return x >= FIELD_LENGTH_M - ENDZONE_DEPTH_M
-        return x <= ENDZONE_DEPTH_M
+        direction = self.attack_direction.get(team)
+        if direction is None:
+            return False
+        return x >= FIELD_LENGTH_M - ENDZONE_DEPTH_M if direction > 0 else x <= ENDZONE_DEPTH_M
 
     def update(self, frame_idx: int, disc: tuple[float, float] | None, players: list[dict]) -> list[GameEvent]:
         events: list[GameEvent] = []
@@ -93,21 +102,35 @@ class PossessionStateMachine:
         if self._holder:
             rel_frame, origin = self._release or (frame_idx, self._holder.pos)
             same_team = team == self._holder.team
-            kind = "pass" if same_team else "turnover"
-            if same_team and self._in_attacking_endzone(team, new.pos[0]):
-                kind = "goal"
-            events.append(
-                GameEvent(
-                    event_type=kind,
-                    team=self._holder.team,
-                    thrower_track_id=self._holder.track_id,
-                    receiver_track_id=pid if same_team else None,
-                    start_frame=rel_frame,
-                    end_frame=frame_idx,
-                    origin=origin,
-                    dest=new.pos,
-                    flight_time_sec=(frame_idx - rel_frame) / self.fps,
+            if self._pulling:
+                pulled = self._holder.team == self._pulling and not same_team and math.dist(origin, new.pos) >= PULL_MIN_M
+                kind = "pull" if pulled else None
+            elif same_team:
+                kind = "goal" if self._in_attacking_endzone(team, new.pos[0]) else "pass"
+            else:
+                kind = "turnover"
+            if kind:
+                direction = self.attack_direction.get(self._holder.team)
+                events.append(
+                    GameEvent(
+                        event_type=kind,
+                        team=self._holder.team,
+                        thrower_track_id=self._holder.track_id,
+                        receiver_track_id=None if kind == "turnover" else pid,
+                        start_frame=rel_frame,
+                        end_frame=frame_idx,
+                        origin=origin,
+                        dest=new.pos,
+                        flight_time_sec=(frame_idx - rel_frame) / self.fps,
+                        yards_gained_m=None if direction is None else (new.pos[0] - origin[0]) * direction,
+                    )
                 )
-            )
+            if kind == "goal":
+                self._pulling = team
+                self.attack_direction = {t: -d for t, d in self.attack_direction.items()}
+                self.reset()
+                return events
+        if team != self._pulling:
+            self._pulling = None
         self._holder, self._candidate, self._release = new, None, None
         return events

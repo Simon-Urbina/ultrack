@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
+from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -113,13 +114,14 @@ class ProcessRequest(BaseModel):
     title: str
     light_team: str | None = Field(None, max_length=100)  # camiseta más clara
     dark_team: str | None = Field(None, max_length=100)
+    light_attacks: Literal["left", "right"] | None = None  # al empezar el video; sin esto no se reconocen goles
 
 
 def _run_processing(req: ProcessRequest, projector: FieldProjector) -> None:
     from ultimate_cv.pipeline import process_video
 
     try:
-        process_video(req.video_path, req.title, projector, req.light_team, req.dark_team)
+        process_video(req.video_path, req.title, projector, req.light_team, req.dark_team, req.light_attacks)
     finally:
         _gpu_lock.release()
 

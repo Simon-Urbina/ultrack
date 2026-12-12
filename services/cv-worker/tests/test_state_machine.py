@@ -9,7 +9,7 @@ def _hold(sm, start, disc, players):
 
 
 def test_pass_then_turnover_then_goal():
-    sm = PossessionStateMachine(fps=30)
+    sm = PossessionStateMachine(fps=30, attack_direction={"A": 1, "B": -1})
     a1 = {"id": 1, "team": "A", "x": 30, "y": 18}
     a2 = {"id": 2, "team": "A", "x": 50, "y": 10}
     b1 = {"id": 9, "team": "B", "x": 60, "y": 20}
@@ -31,6 +31,42 @@ def test_pass_then_turnover_then_goal():
     sm.update(60, (70, 12), [a2, a3])
     evs = _hold(sm, 70, (90, 15), [a2, a3])
     assert [e.event_type for e in evs] == ["goal"]
+    assert evs[0].yards_gained_m == 40
+
+
+def test_after_a_goal_teams_switch_sides_and_the_scorer_pulls():
+    sm = PossessionStateMachine(fps=30, attack_direction={"A": 1, "B": -1})
+    def p(i, team, x):
+        return {"id": i, "team": team, "x": x, "y": 18}
+    _hold(sm, 0, (70, 18), [p(1, "A", 70)])
+    assert [e.event_type for e in _hold(sm, 10, (90, 18), [p(2, "A", 90)])] == ["goal"]
+    # A se pasa el disco hasta su línea: no son pases
+    assert _hold(sm, 100, (88, 18), [p(3, "A", 88)]) == []
+    assert _hold(sm, 200, (82, 18), [p(1, "A", 82)]) == []
+    sm.update(210, (50, 18), [p(1, "A", 82)])
+    pull = _hold(sm, 300, (20, 18), [p(9, "B", 20)])
+    assert [(e.event_type, e.team, e.receiver_track_id, e.yards_gained_m) for e in pull] == [("pull", "A", 9, 62)]
+    # Ahora B ataca hacia x = 100
+    back = _hold(sm, 320, (30, 18), [p(8, "B", 30)])
+    assert [(e.event_type, e.yards_gained_m) for e in back] == [("pass", 10)]
+
+
+def test_game_resumes_even_if_the_pull_was_not_seen():
+    sm = PossessionStateMachine(fps=30, attack_direction={"A": 1, "B": -1})
+    def p(i, team, x):
+        return {"id": i, "team": team, "x": x, "y": 18}
+    _hold(sm, 0, (70, 18), [p(1, "A", 70)])
+    _hold(sm, 10, (90, 18), [p(2, "A", 90)])
+    sm.reset()  # corte: el pull se vio desde otra cámara
+    assert _hold(sm, 300, (20, 18), [p(9, "B", 20)]) == []
+    assert [e.event_type for e in _hold(sm, 320, (90, 18), [p(8, "B", 90)])] == ["goal"]
+
+
+def test_without_direction_there_are_no_goals_nor_gains():
+    sm = PossessionStateMachine(fps=30)
+    _hold(sm, 0, (70, 18), [{"id": 1, "team": "A", "x": 70, "y": 18}])
+    evs = _hold(sm, 10, (90, 18), [{"id": 2, "team": "A", "x": 90, "y": 18}])
+    assert [(e.event_type, e.yards_gained_m) for e in evs] == [("pass", None)]
 
 
 def test_cut_forgets_the_holder():

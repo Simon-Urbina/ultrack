@@ -6,6 +6,7 @@ frames (generador) -> YOLO FP16 por lotes -> homografía -> solo quienes están 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from typing import Literal
 
 import cv2
 import numpy as np
@@ -21,6 +22,7 @@ from ultimate_cv.tracking.tracker import PlayerTracker, foot_points
 
 TEAM_FRAMES = 60        # repartidos por todo el video
 TEAM_MIN_SAMPLES = 20
+ATTACK = {"right": {"A": 1, "B": -1}, "left": {"A": -1, "B": 1}, None: {}}  # A es el de camiseta más clara
 DISC_MARGIN_M = 20.0    # un disco en el aire se proyecta más lejos de lo que está, pero no tanto
 
 
@@ -75,8 +77,12 @@ def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detecti
 
 
 def process_video(video_path: str, title: str, projector: FieldProjector,
-                  light_team: str | None = None, dark_team: str | None = None) -> int:
-    """light_team y dark_team: nombres de los equipos de camiseta más clara y más oscura."""
+                  light_team: str | None = None, dark_team: str | None = None,
+                  light_attacks: Literal["left", "right"] | None = None) -> int:
+    """light_team y dark_team: nombres de los equipos de camiseta más clara y más oscura.
+
+    light_attacks: hacia dónde ataca el de camiseta clara al empezar el video. Sin eso no se reconocen goles ni avances.
+    """
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     cap.release()
@@ -84,7 +90,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
     detector = YoloDetector()
     tracker = PlayerTracker(fps)
     teams = fit_teams(video_path, detector.detect_batch, projector)
-    sm = PossessionStateMachine(fps=fps)
+    sm = PossessionStateMachine(fps=fps, attack_direction=ATTACK[light_attacks])
 
     with db.connect() as conn:
         match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None,

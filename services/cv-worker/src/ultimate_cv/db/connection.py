@@ -39,11 +39,12 @@ def insert_events(conn: psycopg.Connection, match_id: int, events) -> None:
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO game_events (match_id, event_type, throw_type, team, thrower_track_id, receiver_track_id,"
-            " start_frame, end_frame, origin_x, origin_y, dest_x, dest_y, distance_meters, flight_time_sec)"
-            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            " start_frame, end_frame, origin_x, origin_y, dest_x, dest_y, distance_meters, flight_time_sec, yards_gained_m)"
+            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             [
                 (match_id, e.event_type, e.throw_type, e.team, e.thrower_track_id, e.receiver_track_id,
-                 e.start_frame, e.end_frame, *e.origin, *e.dest, round(e.distance_meters, 2), round(e.flight_time_sec, 3))
+                 e.start_frame, e.end_frame, *e.origin, *e.dest, round(e.distance_meters, 2), round(e.flight_time_sec, 3),
+                 None if e.yards_gained_m is None else round(e.yards_gained_m, 2))
                 for e in events
             ],
         )

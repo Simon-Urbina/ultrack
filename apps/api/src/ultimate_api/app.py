@@ -12,7 +12,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ultimate_cv.calibration.projector import FieldProjector
 from ultimate_cv.db.connection import connect
@@ -46,7 +46,8 @@ def list_matches() -> list[dict]:
 
 @app.get("/api/matches/{match_id}")
 def get_match(match_id: int) -> dict:
-    rows = _query("SELECT * FROM matches WHERE id = %s", (match_id,))
+    rows = _query("SELECT m.*, (SELECT MAX(frame_idx) FROM tracking_frames WHERE match_id = m.id) AS last_frame"
+                  " FROM matches m WHERE id = %s", (match_id,))
     if not rows:
         raise HTTPException(404, "Partido no encontrado")
     return rows[0]
@@ -110,13 +111,15 @@ def advice(event_id: int) -> dict:
 class ProcessRequest(BaseModel):
     video_path: str
     title: str
+    light_team: str | None = Field(None, max_length=100)  # camiseta más clara
+    dark_team: str | None = Field(None, max_length=100)
 
 
 def _run_processing(req: ProcessRequest, projector: FieldProjector) -> None:
     from ultimate_cv.pipeline import process_video
 
     try:
-        process_video(req.video_path, req.title, projector)
+        process_video(req.video_path, req.title, projector, req.light_team, req.dark_team)
     finally:
         _gpu_lock.release()
 

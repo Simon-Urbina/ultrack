@@ -74,7 +74,9 @@ def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detecti
     return teams
 
 
-def process_video(video_path: str, title: str, projector: FieldProjector) -> int:
+def process_video(video_path: str, title: str, projector: FieldProjector,
+                  light_team: str | None = None, dark_team: str | None = None) -> int:
+    """light_team y dark_team: nombres de los equipos de camiseta más clara y más oscura."""
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     cap.release()
@@ -85,7 +87,8 @@ def process_video(video_path: str, title: str, projector: FieldProjector) -> int
     sm = PossessionStateMachine(fps=fps)
 
     with db.connect() as conn:
-        match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None)
+        match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None,
+                                   light_team, dark_team)
         buffer, events = [], []
         try:
             for start, frames in iter_batches(video_path, settings.batch_size):
@@ -101,7 +104,8 @@ def process_video(video_path: str, title: str, projector: FieldProjector) -> int
                     pos, colors = people_in_field(frame, det, homography)
                     players = [
                         {"id": int(t), "team": teams.label(tracker.side(t)), "x": round(float(p[0]), 2), "y": round(float(p[1]), 2)}
-                        for t, p in zip(tracker.update(fidx, pos, teams.side(colors)), pos) if t
+                        for t, p in zip(tracker.update(fidx, pos, teams.side(colors), teams.distance(colors)), pos)
+                        if t and tracker.is_player(t)
                     ]
 
                     disc_mask = np.isin(det.class_id, DISC_CLASSES)
@@ -114,6 +118,9 @@ def process_video(video_path: str, title: str, projector: FieldProjector) -> int
                             disc = tuple(float(v) for v in xy[0])
 
                     events.extend(sm.update(fidx, disc, players))
+                    for p in players:
+                        if p["id"] == sm.holder_at(fidx):
+                            p["has_disc"] = True
                     buffer.append((fidx, round(fidx / fps, 3), *(disc or (None, None)), players,
                                    None if projector.fixed is not None else homography.tolist()))
 

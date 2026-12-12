@@ -39,3 +39,13 @@ def test_cut_forgets_the_holder():
     _hold(sm, 0, (30, 18), [a1, a2])
     sm.reset()
     assert _hold(sm, 20, (50, 10), [a1, a2]) == []
+
+
+def test_holder_is_known_only_while_the_disc_is_with_them():
+    sm = PossessionStateMachine(fps=30)
+    a1 = {"id": 1, "team": "A", "x": 30, "y": 18}
+    _hold(sm, 0, (30, 18), [a1])
+    assert sm.holder_at(5) == 1
+    assert sm.holder_at(100) is None      # hace rato que no se ve el disco
+    sm.update(6, (40, 18), [a1])
+    assert sm.holder_at(6) is None        # en el aire

@@ -39,6 +39,7 @@ class _Holder:
     team: str
     since_frame: int
     pos: tuple[float, float]
+    last_frame: int   # último frame en que se vio el disco con él
 
 
 @dataclass
@@ -52,6 +53,11 @@ class PossessionStateMachine:
     def reset(self) -> None:
         """En un corte no se sabe qué pasó entre las dos tomas: se olvida quién tenía el disco."""
         self._holder = self._candidate = self._release = None
+
+    def holder_at(self, frame_idx: int) -> int | None:
+        """Quién tiene el disco; None si está en el aire o hace más de un segundo que no se ve."""
+        h = self._holder
+        return h.track_id if h and self._release is None and frame_idx - h.last_frame <= self.fps else None
 
     def _in_attacking_endzone(self, team: str, x: float) -> bool:
         if self.attack_direction.get(team, 1) > 0:
@@ -74,7 +80,7 @@ class PossessionStateMachine:
 
         pid, team = nearest["id"], nearest["team"]
         if self._holder and pid == self._holder.track_id:
-            self._holder.pos = (nearest["x"], nearest["y"])
+            self._holder.pos, self._holder.last_frame = (nearest["x"], nearest["y"]), frame_idx
             self._release = None
             return events
 
@@ -83,7 +89,7 @@ class PossessionStateMachine:
         if n < MIN_HOLD_FRAMES:
             return events
 
-        new = _Holder(pid, team, frame_idx, (nearest["x"], nearest["y"]))
+        new = _Holder(pid, team, frame_idx, (nearest["x"], nearest["y"]), frame_idx)
         if self._holder:
             rel_frame, origin = self._release or (frame_idx, self._holder.pos)
             same_team = team == self._holder.team

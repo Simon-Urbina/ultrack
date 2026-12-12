@@ -13,11 +13,12 @@ def connect() -> psycopg.Connection:
     return psycopg.connect(settings.database_url)
 
 
-def create_match(conn: psycopg.Connection, title: str, video_path: str, fps: float, homography_json: str | None) -> int:
+def create_match(conn: psycopg.Connection, title: str, video_path: str, fps: float, homography_json: str | None,
+                 team_a: str | None = None, team_b: str | None = None) -> int:
     row = conn.execute(
-        "INSERT INTO matches (title, video_path, fps, homography_matrix, status) "
-        "VALUES (%s, %s, %s, %s, 'processing') RETURNING id",
-        (title, video_path, fps, homography_json),
+        "INSERT INTO matches (title, video_path, fps, homography_matrix, team_a_name, team_b_name, status) "
+        "VALUES (%s, %s, %s, %s, %s, %s, 'processing') RETURNING id",
+        (title, video_path, fps, homography_json, team_a, team_b),
     ).fetchone()
     conn.commit()
     return row[0]

@@ -27,13 +27,17 @@ def _features(hsv: np.ndarray) -> np.ndarray:
 
 
 class TeamClassifier:
-    """Se ajusta con muestras de quienes están dentro de la cancha y luego dice a qué equipo se parece cada color."""
+    """Se ajusta con muestras de quienes están dentro de la cancha y luego dice a qué equipo se parece cada color.
+
+    A es siempre el equipo de camiseta más clara, para poder asignar los nombres antes de procesar.
+    """
 
     def __init__(self):
         self.centers: np.ndarray | None = None
 
     def fit(self, colors: np.ndarray) -> None:
-        self.centers = KMeans(n_clusters=2, n_init=10, random_state=0).fit(_features(colors)).cluster_centers_
+        centers = KMeans(n_clusters=2, n_init=10, random_state=0).fit(_features(colors)).cluster_centers_
+        self.centers = centers[np.argsort(-centers[:, 2])]
 
     def side(self, colors: np.ndarray) -> np.ndarray:
         """(N,) entre 0 (equipo A) y 1 (equipo B); 0.5 mientras no se haya ajustado."""
@@ -41,6 +45,12 @@ class TeamClassifier:
             return np.full(len(colors), 0.5)
         axis = self.centers[1] - self.centers[0]
         return np.clip((_features(colors) - self.centers[0]) @ axis / (axis @ axis), -0.3, 1.3)
+
+    def distance(self, colors: np.ndarray) -> np.ndarray:
+        """(N,) diferencia con el color del equipo más parecido; alta en árbitros y personal."""
+        if self.centers is None:
+            return np.zeros(len(colors))
+        return np.linalg.norm(_features(colors)[:, None] - self.centers[None], axis=2).min(axis=1)
 
     def label(self, side: float) -> str:
         return "?" if self.centers is None else "A" if side < 0.5 else "B"

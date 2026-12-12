@@ -20,6 +20,7 @@ MAX_SPEED = 9.0         # m/s
 MAX_SIDE_DIFF = 0.7     # más diferencia de color que esto es un rival (0 = un equipo, 1 = el otro)
 SIDE_COST_M = 3.0       # metros que "pesa" una diferencia de color completa
 LOST_COST_M = 0.7       # por segundo sin verse: ante la duda gana quien se veía hace menos
+MAX_TEAM_DISTANCE = 0.75  # árbitros y personal: 0,85 o más; jugadoras: 0,65 o menos en los dos partidos medidos
 SIDE_MEMORY_S = 1.7     # lento a propósito: cuando un rival tapa a otro, el color no debe cambiar de bando
 
 
@@ -28,6 +29,7 @@ class _Track:
     pos: np.ndarray
     vel: np.ndarray
     side: float
+    distance: float
     last: int
     hits: int = 1
 
@@ -47,8 +49,12 @@ class PlayerTracker:
         """Equipo del jugador según todo su recorrido: 0 = uno, 1 = el otro."""
         return self.tracks[track_id].side
 
-    def update(self, frame_idx: int, xy: np.ndarray, sides: np.ndarray) -> np.ndarray:
-        """xy: (N, 2) en metros; sides: (N,) de TeamClassifier. Devuelve (N,) números; 0 = todavía sin confirmar."""
+    def is_player(self, track_id: int) -> bool:
+        """False si no viste como ninguno de los dos equipos."""
+        return self.tracks[track_id].distance <= MAX_TEAM_DISTANCE
+
+    def update(self, frame_idx: int, xy: np.ndarray, sides: np.ndarray, distances: np.ndarray) -> np.ndarray:
+        """xy: (N, 2) en metros; sides y distances: (N,) de TeamClassifier. Devuelve (N,) números; 0 = todavía sin confirmar."""
         self.tracks = {i: t for i, t in self.tracks.items()
                        if frame_idx - t.last <= (MAX_LOST_S if t.hits >= self.confirm else 0.15) * self.fps}
         ids = np.zeros(len(xy), dtype=int)
@@ -62,14 +68,15 @@ class PlayerTracker:
             cost = np.where(possible, dist + SIDE_COST_M * diff + LOST_COST_M * gap, 1e3)
             for a, b in zip(*linear_sum_assignment(cost)):
                 if possible[a, b]:
-                    self._move(tracks[a], frame_idx, xy[b], sides[b])
+                    self._move(tracks[a], frame_idx, xy[b], sides[b], distances[b])
                     ids[b] = keys[a]
         for b in np.flatnonzero(ids == 0):
-            self.tracks[self.next_id] = _Track(np.array(xy[b], dtype=float), np.zeros(2), float(sides[b]), frame_idx)
+            self.tracks[self.next_id] = _Track(np.array(xy[b], dtype=float), np.zeros(2), float(sides[b]),
+                                               float(distances[b]), frame_idx)
             ids[b], self.next_id = self.next_id, self.next_id + 1
         return np.array([i if self.tracks[i].hits >= self.confirm else 0 for i in ids], dtype=int)
 
-    def _move(self, t: _Track, frame_idx: int, xy: np.ndarray, side: float) -> None:
+    def _move(self, t: _Track, frame_idx: int, xy: np.ndarray, side: float, distance: float) -> None:
         dt = (frame_idx - t.last) / self.fps
         if dt < 0.5:
             t.vel = t.vel + min(1.0, dt / 0.3) * ((xy - t.pos) / dt - t.vel)
@@ -77,7 +84,9 @@ class PlayerTracker:
         else:
             t.vel = np.zeros(2)
         t.pos = t.pos + 0.5 * (xy - t.pos) if dt < 0.1 else np.array(xy, dtype=float)
-        t.side += min(dt, 0.1) / SIDE_MEMORY_S * (side - t.side)
+        weight = min(dt, 0.1) / SIDE_MEMORY_S
+        t.side += weight * (side - t.side)
+        t.distance += weight * (distance - t.distance)
         t.last, t.hits = frame_idx, t.hits + 1
 
 

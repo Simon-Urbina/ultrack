@@ -1289,11 +1289,11 @@ wheels = [
 
 [[package]]
 name = "pydeprecate"
-version = "0.16.0"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/8f/3d/c8a084167b29db4650079de4f2a687bdce4bc968967cb1f64cdcf783914c/pydeprecate-0.16.0.tar.gz", hash = "sha256:0254907094f656ad950772c02dce1395e51108b348ae827075f1436e7f6bff41", size = 413939, upload-time = "2026-11-23T09:25:36.845Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/2c/69e32535563642e0af9273947716599a0c684d381300fe0fbe29e7822a4d/pydeprecate-0.13.0.tar.gz", hash = "sha256:9d5549757d3d8180bba24196f9e1b05720f6dc5eeb4e5c707a15e58b61c0a646", size = 272468, upload-time = "2026-09-21T07:24:43.901Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b2/7f/c11515a1f150227a5b79f8ae73187193258ae9066252dfc1901393668875/pydeprecate-0.16.0-py3-none-any.whl", hash = "sha256:22481535fd81309250f7b73fd06b1d2f36f439b87f853f6b28ee7a643c639a5a", size = 385074, upload-time = "2026-11-23T09:25:35.125Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/ed/9d27d62a2d4001bff095ebf930ad3d66714419d5323d73d0f898a324c37a/pydeprecate-0.13.0-py3-none-any.whl", hash = "sha256:b9210b5e36ea38a3c89aaa9579507ef676bfd147ad89184a06e1fd252f34d36c", size = 203981, upload-time = "2026-09-21T07:24:41.759Z" },
 ]
 
 [[package]]
@@ -1517,7 +1517,7 @@ wheels = [
 
 [[package]]
 name = "supervision"
-version = "0.33.1"
+version = "0.30.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -1534,9 +1534,9 @@ dependencies = [
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ea/07/4f754e5f3c87777e59b6688d7ee3f9d423fa90929da2f31e29b134864d0b/supervision-0.33.1.tar.gz", hash = "sha256:65a207c229a8d813ba9b6f6fa775ce262f419ca407138aaecc44b7e6694d217f", size = 659253, upload-time = "2026-12-09T11:33:21.017Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/e5/e5673acfa9013d693c0f560832932bac41f0ada47c01450ba80591d1eb68/supervision-0.30.9.tar.gz", hash = "sha256:704ed1ce3d53fbc8cc88d3f5e9f9e6bf154481969106c4e12e02054ef923f257", size = 370979, upload-time = "2026-10-08T16:50:04.292Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1d/82/c1ff0ef2af281ac05350da1d89f2a22432b64ed2c59203e763ee69969ced/supervision-0.33.1-py3-none-any.whl", hash = "sha256:af52f8a76bb656583d4237d4bf9122ed5d020eab559f164d34257e6bbe399219", size = 719935, upload-time = "2026-12-09T11:33:19.49Z" },
+    { url = "https://files.pythonhosted.org/packages/22/0d/02c6218873c8c272cd514cf3623c52273b182633689eae14dc2db2063a24/supervision-0.30.9-py3-none-any.whl", hash = "sha256:13468b993d60903cbc64ca956892fe47939bf5996f17fc052f262a023f80751a", size = 409708, upload-time = "2026-10-08T16:50:02.477Z" },
 ]
 
 [[package]]
@@ -1716,7 +1716,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic-settings", specifier = ">=2.4" },
     { name = "scikit-learn", specifier = ">=1.5" },
-    { name = "supervision", specifier = ">=0.25" },
+    { name = "supervision", specifier = ">=0.25,<0.31" },
     { name = "torch", specifier = ">=2.7", index = "https://download.pytorch.org/whl/cu128" },
     { name = "torchvision", specifier = ">=0.22", index = "https://download.pytorch.org/whl/cu128" },
     { name = "ultralytics", specifier = ">=8.4" },

@@ -9,6 +9,9 @@ Entre frames vecinos se usa flujo óptico, que es rápido pero acumula error. Po
 cada RELOC_EVERY frames se vuelve a ubicar el actual contra ellos, lo que corrige la deriva. Tras un corte se
 hace lo mismo: si la nueva toma se parece a un cuadro clave se recupera la posición. Si no se parece a ninguno
 durante NEW_MAP_AFTER frames (otra cámara, repeticiones, jugadas de otro partido) se abre un mapa nuevo.
+
+En un fundido el flujo óptico pasa de una cámara a otra sin romperse. Por eso la posición caduca si pasan
+UNVERIFIED_MAX frames sin confirmarla contra un cuadro clave, y discard dice cuántos frames anteriores no valen.
 """
 from __future__ import annotations
 
@@ -20,7 +23,9 @@ import numpy as np
 WORK_W = 960            # ancho al que se trabaja; las homografías se devuelven en píxeles del frame original
 MIN_INLIERS = 25
 MIN_INLIER_RATIO = 0.5  # flujo óptico: en un corte los puntos no siguen un movimiento común
+MAX_STRETCH = 3.0       # dos vistas de la misma cámara a 70° una de otra se deforman menos que esto
 RELOC_EVERY = 30
+UNVERIFIED_MAX = 60     # 1 s a 60 fps
 NEW_KEY_OVERLAP = 0.6   # se crea un cuadro clave cuando el más parecido cubre menos de esto
 MAX_KEYS_TRIED = 4
 LOST_RETRY = 5          # sin ubicar, se compara contra todos los cuadros clave cada tantos frames
@@ -36,13 +41,22 @@ class _Key:
     map_id: int
 
 
+def _stretch(h: np.ndarray, at: np.ndarray) -> float:
+    """Cuánto más estira h en una dirección que en la otra alrededor de un punto; inf si además voltea la imagen."""
+    x, y, w = h @ [*at, 1.0]
+    jac = (h[:2, :2] * w - np.outer([x, y], h[2, :2])) / w**2
+    big, small = np.linalg.svd(jac, compute_uv=False)
+    return float(big / small) if np.linalg.det(jac) > 0 else np.inf
+
+
 def _ransac(src: np.ndarray, dst: np.ndarray, min_ratio: float) -> np.ndarray | None:
     if len(src) < MIN_INLIERS:
         return None
     h, mask = cv2.findHomography(src, dst, cv2.RANSAC, 2.0)
     if h is None or mask.sum() < max(MIN_INLIERS, min_ratio * len(src)):
         return None
-    return h
+    # Con pocas coincidencias casuales RANSAC aplasta la imagen sobre una línea, algo que ninguna cámara hace.
+    return h if _stretch(h, src[mask.ravel() == 1].reshape(-1, 2).mean(axis=0)) < MAX_STRETCH else None
 
 
 def overlay_mask(frames: list[np.ndarray]) -> np.ndarray:
@@ -79,6 +93,8 @@ class CameraTracker:
         self.to_ref: np.ndarray | None = None
         self.map_id = -1
         self.cut = False           # True si este frame no continúa la toma anterior
+        self.discard = 0           # frames previos a este cuya posición resultó no ser fiable
+        self._anchor: _Key | None = None   # último cuadro clave que confirmó la posición
         self._since_reloc = 0
         self._lost = 0
 
@@ -94,11 +110,17 @@ class CameraTracker:
         self.cut = self.prev is not None and step is None
         self.to_ref = self.to_ref @ step if step is not None and self.to_ref is not None else None
         self._since_reloc += 1
+        self.discard = 0
         if self.to_ref is not None:
             self._lost = 0
-            if self._since_reloc >= RELOC_EVERY:
+            # También al alejarse del último cuadro clave, para guardar otro mientras todavía se parecen.
+            due = self._since_reloc >= RELOC_EVERY or self._overlap(
+                np.linalg.inv(self._anchor.to_ref) @ self.to_ref, gray.shape) < NEW_KEY_OVERLAP
+            if due and self._since_reloc % LOST_RETRY == 0:
                 self._relocate(gray, mask)
-        else:
+            if self._since_reloc >= UNVERIFIED_MAX:
+                self.to_ref, self.cut, self.discard = None, True, self._since_reloc - 1
+        if self.to_ref is None:
             if self.cut or self._lost % LOST_RETRY == 0 or self._lost >= NEW_MAP_AFTER:
                 self._relocate(gray, mask)
             self._lost += 1
@@ -133,12 +155,15 @@ class CameraTracker:
                 found, overlap = key.to_ref @ h, self._overlap(h, gray.shape)
                 break
         if found is not None:
-            self.to_ref, self.map_id = found, key.map_id
-            self._since_reloc = 0
+            self.to_ref, self.map_id, self._anchor = found, key.map_id, key
         elif self.to_ref is None and (not self.keys or self._lost >= NEW_MAP_AFTER):
             self.to_ref, self.map_id = np.eye(3), 1 + max((k.map_id for k in self.keys), default=-1)
-        if self.to_ref is not None and overlap < NEW_KEY_OVERLAP:
-            self.keys.append(_Key(pts, desc, self.to_ref / self.to_ref[2, 2], self.map_id))
+        else:
+            return  # sin confirmar: no se guarda, porque un cuadro clave mal ubicado arrastra a los siguientes
+        self._since_reloc = 0
+        if overlap < NEW_KEY_OVERLAP:
+            self._anchor = _Key(pts, desc, self.to_ref / self.to_ref[2, 2], self.map_id)
+            self.keys.append(self._anchor)
 
     def _candidates(self, shape: tuple[int, int]) -> list[_Key]:
         """Los cuadros clave más cercanos a la posición estimada; todos si la posición se perdió."""

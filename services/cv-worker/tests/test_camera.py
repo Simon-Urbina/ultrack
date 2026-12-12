@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-from ultimate_cv.calibration.camera import NEW_MAP_AFTER, CameraTracker, overlay_mask
+from ultimate_cv.calibration.camera import MAX_STRETCH, NEW_MAP_AFTER, CameraTracker, _ransac, _stretch, overlay_mask
 
 W, H = 960, 540
 
@@ -89,3 +89,32 @@ def test_scoreboard_does_not_link_different_shots():
         c.update(b[0])
     assert blind.to_ref is not None                              # el fallo que evita la máscara
     assert cam.to_ref is None
+
+
+def test_dissolve_to_another_camera_is_not_chained():
+    """En un fundido el flujo óptico nunca se rompe, pero la toma nueva no puede heredar la posición de la anterior."""
+    scene, other, cam = _scene(0), _scene(1), CameraTracker()
+    for i in range(40):
+        cam.update(_shot(scene, _pose(200 + 2 * i, 1)))
+    cuts, voided = 0, 0
+    for i in range(140):
+        new, old = _shot(other, _pose(200 + 2 * i, 1)), _shot(scene, _pose(280 + 2 * i, 1))
+        mix = min(i / 45, 1.0)                                   # 0,75 s de fundido a 60 fps
+        cam.update(cv2.addWeighted(new, mix, old, 1 - mix, 0))
+        cuts += cam.cut
+        voided = max(voided, cam.discard)
+    assert cuts >= 1
+    assert cam.to_ref is not None and cam.map_id == 1
+    assert len(cam.keys) <= 4                                    # antes guardaba un cuadro clave por frame
+    assert cam.update(_shot(scene, _pose(230, 1))) is not None or cam.map_id == 0
+
+
+def test_rejects_matches_that_flatten_the_image():
+    src = np.random.default_rng(0).uniform([0, 0], [900, 500], (60, 2)).astype(np.float32)
+    assert _ransac(src, src * [0.9, 0.08] + [30, 200], 0.3) is None      # aplastada sobre una línea
+    assert _ransac(src, src * [-1, 1] + [900, 0], 0.3) is None           # reflejada
+    assert _ransac(src, src * 0.4 + [100, 50], 0.3) is not None          # solo zoom
+    f, a = 800.0, np.radians(50)                                         # giro de 50 grados
+    k = np.array([[f, 0, 480], [0, f, 270], [0, 0, 1]])
+    turn = k @ np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]) @ np.linalg.inv(k)
+    assert _stretch(turn, np.array([480, 270])) < MAX_STRETCH

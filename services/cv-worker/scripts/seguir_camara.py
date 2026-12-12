@@ -39,6 +39,9 @@ while True:
     if not ok:
         break
     h = tracker.update(frame)
+    if tracker.discard:
+        map_ids[-tracker.discard:] = [-1] * tracker.discard
+        to_map[-tracker.discard:] = [np.full((3, 3), np.nan)] * tracker.discard
     map_ids.append(-1 if h is None else tracker.map_id)
     to_map.append(np.full((3, 3), np.nan) if h is None else h)
     if len(map_ids) % 5000 == 0:

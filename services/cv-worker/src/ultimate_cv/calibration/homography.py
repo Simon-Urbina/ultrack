@@ -24,6 +24,37 @@ def compute_homography(pixel_corners: np.ndarray) -> np.ndarray:
     return cv2.getPerspectiveTransform(src, FIELD_CORNERS_M)
 
 
+def fit_landmarks(points: np.ndarray, field_xy: list[tuple[float | None, float | None]]) -> np.ndarray:
+    """Homografía a partir de puntos sobre las líneas, cuando no se ven las 4 esquinas a la vez.
+
+    points: (N, 3) homogéneos en el plano del mapa (to_ref @ [x, y, 1]); así se mezclan marcas de frames distintos.
+    field_xy: metros de cada punto. Un cruce de líneas da (x, y); un punto cualquiera de una línea da solo una
+    coordenada: (None, 37) en la banda cercana, (18, None) en la línea de gol izquierda.
+    """
+    pts = np.asarray(points, dtype=np.float64)
+    pts = pts / np.linalg.norm(pts, axis=1, keepdims=True)
+    # Cambio de base para que el sistema quede bien condicionado aunque los píxeles sean miles.
+    u, d, _ = np.linalg.svd(pts.T @ pts)
+    base = np.diag(1 / np.sqrt(np.maximum(d, 1e-18))) @ u.T
+    q = pts @ base.T
+    scale = np.array([FIELD_LENGTH_M, FIELD_WIDTH_M])
+    rows = []
+    for p, coords in zip(q, field_xy):
+        for axis, value in enumerate(coords):
+            if value is not None:
+                row = np.zeros(9)
+                row[3 * axis: 3 * axis + 3] = p
+                row[6:] = -value / scale[axis] * p
+                rows.append(row)
+    if len(rows) < 8:
+        raise ValueError(f"Faltan marcas: hay {len(rows)} coordenadas y se necesitan al menos 8")
+    _, sv, vt = np.linalg.svd(np.array(rows))
+    if len(sv) < 8 or sv[7] < 1e-6 * sv[0]:
+        raise ValueError("Las marcas no bastan para ubicar la cancha: añade puntos en otras líneas")
+    h = np.diag([*scale, 1.0]) @ vt[-1].reshape(3, 3) @ base
+    return h / h[2, 2]
+
+
 def project_points(h: np.ndarray, points_px: np.ndarray) -> np.ndarray:
     """Proyecta puntos (N, 2) en píxeles a metros (N, 2)."""
     pts = np.asarray(points_px, dtype=np.float32).reshape(-1, 1, 2)

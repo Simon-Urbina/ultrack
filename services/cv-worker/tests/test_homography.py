@@ -1,6 +1,7 @@
 import numpy as np
+import pytest
 
-from ultimate_cv.calibration.homography import compute_homography, from_json, project_points, to_json
+from ultimate_cv.calibration.homography import compute_homography, fit_landmarks, from_json, project_points, to_json
 
 
 def test_corners_map_to_field():
@@ -13,3 +14,19 @@ def test_corners_map_to_field():
 def test_json_roundtrip():
     h = np.eye(3)
     assert np.allclose(from_json(to_json(h)), h)
+
+
+def test_landmarks_mix_corners_and_line_points():
+    h = compute_homography(np.array([[-900, 250], [2700, 260], [3900, 1400], [-1800, 1300]], dtype=np.float32))
+    field = [(0, 0), (18, 0), (82, 0), (50, 37), (18, None), (82, None), (None, 37), (None, 37)]
+    real = np.array([(0, 0), (18, 0), (82, 0), (50, 37), (18, 20), (82, 25), (30, 37), (70, 37)], dtype=float)
+    px = project_points(np.linalg.inv(h), real)
+    fitted = fit_landmarks(np.c_[px, np.ones(len(px))], field)
+    inside = np.array([[10, 5], [50, 18], [95, 30]], dtype=float)
+    assert np.allclose(project_points(fitted, project_points(np.linalg.inv(h), inside)), inside, atol=0.05)
+
+
+def test_landmarks_rejects_insufficient_marks():
+    on_one_line = [(x, 0) for x in (0, 18, 50, 82, 100)]
+    with pytest.raises(ValueError):
+        fit_landmarks(np.array([[x * 10, 200 + x, 1] for x, _ in on_one_line], dtype=float), on_one_line)

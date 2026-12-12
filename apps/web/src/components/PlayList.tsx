@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { EVENT_LABEL, isAlert, isHuck, THROW_LABEL } from "../analysis";
+import { EVENT_LABEL, isAlert, isCall, isHuck, THROW_LABEL } from "../analysis";
 import { requestAdvice } from "../api";
 import { fmtClock, fmtNum } from "../geometry";
 import type { GameEvent, MatchData } from "../types";
@@ -10,6 +10,7 @@ const FILTERS: { name: string; test: (e: GameEvent, data: MatchData) => boolean 
   { name: "Goles", test: (e) => e.event_type === "goal" },
   { name: "Hucks", test: isHuck },
   { name: "Turnovers", test: (e) => e.event_type === "turnover" },
+  { name: "Llamadas", test: isCall },
   { name: "Para revisar", test: isAlert },
 ];
 
@@ -55,7 +56,7 @@ export const PlayList = memo(function PlayList({ data, current, onSelect, onAdvi
                 <EventIcon e={e} />
                 <span className="min-w-0 flex-1 truncate">{describe(e)}</span>
                 <span className="shrink-0 text-[13px]" style={{ color: `var(--color-team-${e.team === "B" ? "b" : "a"})` }}>
-                  {e.team === "B" ? data.teamB : data.teamA}
+                  {e.team && (e.team === "B" ? data.teamB : data.teamA)}
                 </span>
               </button>
               {open && <Detail e={e} data={data} onAdvice={onAdvice} />}
@@ -74,6 +75,7 @@ export const PlayList = memo(function PlayList({ data, current, onSelect, onAdvi
 
 function describe(e: GameEvent): string {
   if (e.event_type === "goal") return e.receiver_track_id == null ? "Gol" : `Gol de #${e.receiver_track_id}`;
+  if (isCall(e)) return EVENT_LABEL[e.event_type];
   if (e.event_type === "turnover") return `Turnover de #${e.thrower_track_id ?? "?"}`;
   return `${isHuck(e) ? "Huck" : EVENT_LABEL[e.event_type]} de #${e.thrower_track_id ?? "?"} a #${e.receiver_track_id ?? "?"}`;
 }
@@ -100,7 +102,7 @@ function Detail({ e, data, onAdvice }: { e: GameEvent; data: MatchData; onAdvice
     <div className="space-y-3 px-3 pb-3 text-[14px]">
       {facts.length > 0 && <p className="text-muted">{facts.join(", ")}</p>}
       {e.epv_before != null && e.epv_after != null && <GoalChance before={e.epv_before} after={e.epv_after} />}
-      {e.origin_x == null && <p className="text-muted">Lo dice el marcador de la transmisión: no se vio el pase.</p>}
+      {e.origin_x == null && <p className="text-muted">{isCall(e) ? "Lo anunció la transmisión." : "Lo dice el marcador de la transmisión: no se vio el pase."}</p>}
       {advice ? <p className="max-w-[65ch] leading-relaxed">{advice}</p>
         : data.id !== "demo" && e.origin_x != null && (
           <button type="button" onClick={analyze} disabled={loading}

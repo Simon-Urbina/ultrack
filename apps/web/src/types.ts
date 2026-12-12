@@ -19,9 +19,12 @@ export interface TrackingFrame {
   homography?: number[][] | null;
 }
 
+/** Avisos de la transmisión: el juego se detuvo. No dicen de qué equipo es la llamada. */
+export type Call = "foul" | "pick" | "travel" | "violation" | "offsides" | "injury" | "call";
+
 export interface GameEvent {
   id: number;
-  event_type: "pass" | "turnover" | "goal" | "pull";
+  event_type: "pass" | "turnover" | "goal" | "pull" | Call;
   throw_type: string | null;
   team: "A" | "B" | null;
   thrower_track_id: number | null;

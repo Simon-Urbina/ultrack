@@ -253,6 +253,7 @@ function Transport({ pb, duration, onStep }: { pb: ReturnType<typeof usePlayback
         <span className="hidden items-center gap-1.5 md:flex"><Icon kind="goal" /> Gol</span>
         <span className="hidden items-center gap-1.5 md:flex"><Icon kind="huck" /> Huck o pull</span>
         <span className="hidden items-center gap-1.5 md:flex"><Icon kind="turnover" /> Turnover</span>
+        <span className="hidden items-center gap-1.5 md:flex"><Icon kind="call" /> Llamada</span>
         <label className="flex items-center gap-2">
           Velocidad
           <select value={pb.rate} onChange={(e) => pb.setRate(Number(e.target.value))}

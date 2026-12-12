@@ -47,6 +47,8 @@ services/cv-worker/
     tracking/teams.py              Equipo según el color de la camiseta
     events/state_machine.py        Pases, turnovers y goles
     events/scoreboard.py            Lee el marcador de la transmisión
+    events/digits.py                Encuentra los puntos en un marcador desconocido
+    events/calls.py                 Lee los avisos de falta, pick, travel…
     tactical/context.py            Jugada → JSON compacto para el LLM
     tactical/advisor.py            Cliente de Groq y Gemini, con caché
     tactical/epv.py                Interfaz del modelo EPV (sin entrenar)
@@ -113,7 +115,7 @@ Base: `http://localhost:8000`. No hay autenticación: el backend está pensado s
 | GET | `/api/matches/{id}/advice` | Análisis ya guardados; no llama al LLM |
 | GET | `/api/matches/{id}/video` | El MP4, con soporte de `Range` para poder saltar |
 | POST | `/api/events/{id}/advice` | Análisis táctico de un evento; llama al LLM si no está en caché |
-| POST | `/api/matches/process` | Pone a procesar un video calibrado. Recibe `video_path`, `title` y, si se quiere, `light_team`, `dark_team`, `light_attacks` y `light_score` (estos dos, `left` o `right`) |
+| POST | `/api/matches/process` | Pone a procesar un video calibrado. Recibe `video_path`, `title` y, si se quiere, `light_team`, `dark_team`, `light_attacks` y `light_score` (estos dos, `left` o `right`; en un marcador de dos filas, `left` es arriba) |
 
 **Frames.** Cada petición abarca como máximo 1800 números de frame a partir de `start` (30 s a 60 fps); ambos extremos se incluyen.
 
@@ -247,7 +249,13 @@ Borrar un partido borra en cascada sus frames, eventos y análisis. `status` pas
 
 El pipeline todavía no rellena `throw_type`, `epv_before` ni `epv_after`. `yards_gained_m` son metros hacia la endzone rival, y queda vacío si no se indicó la dirección de ataque. La dirección sale del marcador de la transmisión (`events/scoreboard.py`), que se lee cada medio segundo: cambia con cada punto, y la segunda parte empieza al contrario que el partido. Un punto que suma el marcador sin que se viera el gol se guarda como gol sin jugadores ni posición. Los marcadores de repeticiones y resúmenes se ignoran porque duran poco.
 
-Solo se reconoce el marcador de Ultiworld, que usan 14 de los 19 partidos. En los demás la dirección se invierte con cada gol detectado: si se pierde uno, o al pasar el medio tiempo, queda al revés. `has_disc` solo aparece en `players` para quien tiene el disco.
+El marcador de Ultiworld (14 de los 19 partidos) se lee con plantillas. En cualquier otro, `events/digits.py` mira 120 cuadros de todo el video y busca dos números alineados que suban de a poco: el reloj cambia demasiado y el puesto no cambia. Compara los dígitos con las formas de 323 tipografías (`digit_shapes.npz`). Encuentra los puntos en los 19 partidos y tarda entre 45 s y 3 min por video. Límites: los dígitos deben medir al menos 16 px de alto en 1080p, y en un clip donde el marcador no cambia no se encuentra. Fuera de Ultiworld, la segunda parte se da por empezada cuando un equipo llega a 8; falla si el medio tiempo llega por reloj o se juega por cuartos, como en la UFA. Sin marcador, la dirección se invierte con cada gol detectado.
+
+Un gol detectado por el disco queda pendiente hasta que el marcador lo suma. Si pasan 30 s y el marcador sigue igual, o el punto fue del otro equipo, se guarda como pase. Si la transmisión corrige un punto ya dado (por ejemplo, de 4-5 a 5-4), el gol anterior no se cambia.
+
+`events/calls.py` lee los avisos que Ultiworld pone sobre el reloj y los guarda como eventos sin equipo: `foul`, `pick`, `travel`, `violation`, `offsides`, `injury` y `call` (llamada sin detallar). No hay aviso de stall out.
+
+ `has_disc` solo aparece en `players` para quien tiene el disco.
 
 ## Dashboard
 
@@ -315,7 +323,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
 | `calibrar_movil.py video.mp4` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
-| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está; sin él no se suman los goles que no se vieron |
+| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está (`izquierda`, `derecha`, `arriba` o `abajo`); sin él no se suman los goles que no se vieron |
 
 ## Configuración
 

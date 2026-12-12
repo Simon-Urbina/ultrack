@@ -101,8 +101,14 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Cambiar la dirección de ataque después de cada gol
 - [x] Calcular el avance neto de cada pase
 - [ ] Comprobar en un partido real los goles y pulls que se detectan por el disco (por ahora solo con pruebas simuladas)
-- [x] Leer el marcador de la transmisión: corrige la dirección de ataque y suma los goles que no se vieron (14 de 19 partidos)
-- [ ] Leer el marcador de los otros 5 partidos, que usan otros diseños
+- [x] Leer el marcador de la transmisión: corrige la dirección de ataque y suma los goles que no se vieron
+- [x] Leer marcadores de cualquier diseño, sin decirle dónde están los puntos (encontrados en los 19 partidos)
+- [x] Quitar un gol si el marcador no lo suma
+- [x] Leer los avisos de falta, pick, travel, violación, offside y lesión que muestra la transmisión
+- [ ] Medio tiempo por reloj y cuartos de la UFA en marcadores que no son de Ultiworld
+- [ ] Cambiar el gol ya guardado cuando la transmisión corrige el marcador
+- [ ] Decidir sin marcador si hubo punto, con las señas de los jugadores (necesita la pose de la fase 10)
+- [ ] Reconocer el stall out, que la transmisión no avisa: conteo de 10 s del defensor y cambio de posesión sin pase
 - [ ] Reconocer el pull que abre el partido. La flecha del marcador señala a quien recibe
 - [ ] Comprobar los turnovers con el aviso «BREAK CHANCE» del marcador
 - [ ] Comparar los eventos detectados con un conteo manual
@@ -110,6 +116,7 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 ### 10 · Pose y tipo de lanzamiento
 
 - [ ] Estimar la pose del jugador que lanza
+- [ ] Reconocer las señas: gol, falta, travel, pick, stall out, dentro y fuera. Hace falta reunir ejemplos de los partidos
 - [ ] Grabar 20 a 30 repeticiones por tipo de lanzamiento
 - [ ] Entrenar el clasificador: backhand, forehand, hammer y scoober
 

@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
-import { EVENT_LABEL, isHuck, possessions } from "../analysis";
+import { EVENT_LABEL, isCall, isHuck, possessions } from "../analysis";
 import { fmtClock, TEAM_RGB } from "../geometry";
 import type { GameEvent, MatchData } from "../types";
 
@@ -78,12 +78,14 @@ const Marks = memo(function Marks({ data, dur, selectedId, onSelect }: { data: M
 export function EventIcon({ e }: { e: GameEvent }) {
   if (e.event_type === "goal") return <Icon kind="goal" style={{ color: e.team ? `rgb(${TEAM_RGB[e.team]})` : undefined }} />;
   if (e.event_type === "turnover") return <Icon kind="turnover" />;
+  if (isCall(e)) return <Icon kind="call" />;
   return <Icon kind={isHuck(e) || e.event_type === "pull" ? "huck" : "pass"} />;
 }
 
-const SHAPES: Record<"goal" | "turnover" | "huck" | "pass", ReactNode> = {
+const SHAPES: Record<"goal" | "turnover" | "huck" | "pass" | "call", ReactNode> = {
   goal: <path d="M4 2v12M4 2.5h9l-2.5 3L13 8.5H4" fill="currentColor" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />,
   turnover: <path d="m3.5 3.5 9 9m0-9-9 9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />,
+  call: <path d="M8 3v6M8 12.6v.1" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />,
   huck: <ellipse cx="8" cy="8" rx="6.5" ry="3.4" transform="rotate(-18 8 8)" fill="var(--color-neon)" />,
   pass: <ellipse cx="8" cy="8" rx="5" ry="2.6" transform="rotate(-18 8 8)" fill="none" stroke="var(--color-muted)" strokeWidth="1.6" />,
 };

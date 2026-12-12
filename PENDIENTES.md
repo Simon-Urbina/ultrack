@@ -78,7 +78,7 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Repetir la medición en otro partido, con pasto seco y otra cámara: de 0,1 a 0,7 m de media, hasta 1,65 m en el peor punto
 - [x] Evitar que se mezclen cámaras distintas en fundidos y cortes
 - [x] Corregir la desviación que se acumula en los paneos largos
-- [ ] Vista promediada en la herramienta de calibración, para ver líneas que casi no se distinguen
+- [x] Vista promediada en la herramienta de calibración (tecla `p`), para ver líneas que casi no se distinguen
 - [ ] Usar las medidas reales de la cancha en los partidos de la UFA
 
 ### 08 · Primer partido real completo

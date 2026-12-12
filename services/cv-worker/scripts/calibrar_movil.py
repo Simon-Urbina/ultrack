@@ -7,6 +7,7 @@ Elige la línea (o las dos líneas, si marcas un cruce) y haz clic sobre ella:
   l / c         banda lejana / banda cercana
   b n           retroceder / avanzar 1 s          B N   10 s
   m             saltar al siguiente tramo sin calibrar
+  p             vista promediada: quita jugadores y ruido y resalta las líneas que casi no se ven
   z             borrar la última marca
   q o Esc       salir (todo se guarda en cada marca)
 
@@ -54,6 +55,27 @@ def draw_field(view: np.ndarray, to_field: np.ndarray, scale: float) -> None:
                 cv2.line(view, tuple(int(v) for v in p), tuple(int(v) for v in r), VOLT, 1, cv2.LINE_AA)
 
 
+def averaged(cap: cv2.VideoCapture, idx: int, map_ids: np.ndarray, to_map: np.ndarray, fps: float) -> np.ndarray:
+    """Mediana de los 4 s alrededor, llevados a la posición de cámara del frame idx, con más contraste.
+
+    Las líneas están quietas en la cancha y se conservan; los jugadores se mueven y el ruido cambia, y desaparecen.
+    """
+    cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+    base = cap.read()[1]
+    first, last = max(0, idx - int(2 * fps)), min(len(map_ids) - 1, idx + int(2 * fps))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, first)
+    step, back, stack = max(1, (last - first) // 24), np.linalg.inv(to_map[idx]), [base]
+    for j in range(first, last + 1):
+        if not cap.grab():
+            break
+        if (j - first) % step == 0 and map_ids[j] == map_ids[idx]:
+            stack.append(cv2.warpPerspective(cap.retrieve()[1], back @ to_map[j], base.shape[1::-1], dst=base.copy(),
+                                             flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_TRANSPARENT))
+    lab = cv2.cvtColor(np.median(stack, axis=0).astype(np.uint8), cv2.COLOR_BGR2LAB)
+    lab[..., 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[..., 0])
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("video")
@@ -84,6 +106,7 @@ def main() -> None:
         ok, frame = cap.read()
         if not ok:
             raise SystemExit(f"No se pudo leer el frame {idx}")
+        original = frame
         scale, mid = VIEW_W / frame.shape[1], str(map_ids[idx])
         moved = False
         while not moved:
@@ -118,6 +141,8 @@ def main() -> None:
                 sel["x"] = None if sel["x"] == key else key
             elif key in Y_LINES:
                 sel["y"] = None if sel["y"] == key else key
+            elif key == "p" and mid != "-1":
+                frame = original if frame is not original else averaged(cap, idx, map_ids, to_map, fps)
             elif key == "z" and entry["marcas"]:
                 entry["marcas"].pop()
                 changed = True

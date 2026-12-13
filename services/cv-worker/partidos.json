@@ -1,0 +1,101 @@
+{
+  "femenino_british-columbia_vermont": {
+    "title": "British Columbia vs. Vermont",
+    "claro": "British Columbia",
+    "oscuro": "Vermont",
+    "claro-marcador": "izquierda"
+  },
+  "femenino_fury_scandal": {
+    "title": "Fury vs. Scandal",
+    "claro": "Scandal",
+    "oscuro": "Fury",
+    "claro-marcador": "derecha"
+  },
+  "femenino_scandal_grut": {
+    "title": "Scandal vs. GRUT",
+    "claro": "Scandal",
+    "oscuro": "GRUT",
+    "claro-marcador": "izquierda"
+  },
+  "femenino_united-states_france": {
+    "title": "Estados Unidos vs. Francia",
+    "claro": "Francia",
+    "oscuro": "Estados Unidos",
+    "claro-marcador": "derecha"
+  },
+  "femenino_usa_colombia": {
+    "title": "Estados Unidos vs. Colombia (partido completo)",
+    "claro": "Colombia",
+    "oscuro": "Estados Unidos",
+    "claro-ataca": "derecha",
+    "claro-marcador": "derecha",
+    "desde": 119,
+    "hasta": 2800
+  },
+  "femenino_usa_japan": {
+    "title": "Estados Unidos vs. Japón",
+    "claro": "Estados Unidos",
+    "oscuro": "Japón",
+    "claro-marcador": "izquierda"
+  },
+  "mixto_canada_colombia": {
+    "title": "Canadá vs. Colombia",
+    "claro": "Colombia",
+    "oscuro": "Canadá",
+    "claro-marcador": "derecha"
+  },
+  "mixto_great-britain_netherlands": {
+    "title": "Gran Bretaña vs. Países Bajos",
+    "claro": "Gran Bretaña",
+    "oscuro": "Países Bajos",
+    "claro-marcador": "izquierda"
+  },
+  "mixto_hybrid_polar-bears": {
+    "title": "Hybrid vs. Polar Bears",
+    "claro": "Hybrid",
+    "oscuro": "Polar Bears",
+    "claro-marcador": "izquierda"
+  },
+  "mixto_interligas-fecodv_final-2025": {
+    "title": "Bogotá vs. Valle (final Interligas 2025)",
+    "claro": "Bogotá",
+    "oscuro": "Valle",
+    "claro-marcador": "izquierda"
+  },
+  "mixto_united-states_canada": {
+    "title": "Estados Unidos vs. Canadá",
+    "claro": "Canadá",
+    "oscuro": "Estados Unidos",
+    "claro-marcador": "derecha"
+  },
+  "open_belgium_united-states": {
+    "title": "Bélgica vs. Estados Unidos",
+    "claro": "Estados Unidos",
+    "oscuro": "Bélgica",
+    "claro-marcador": "arriba"
+  },
+  "open_machine_ring-of-fire": {
+    "title": "Machine vs. Ring of Fire",
+    "claro": "Machine",
+    "oscuro": "Ring of Fire",
+    "claro-marcador": "izquierda"
+  },
+  "open_mooncatchers_dig": {
+    "title": "Mooncatchers vs. DiG",
+    "claro": "Mooncatchers",
+    "oscuro": "DiG",
+    "claro-marcador": "izquierda"
+  },
+  "open_oregon_colorado": {
+    "title": "Oregon vs. Colorado",
+    "claro": "Oregon",
+    "oscuro": "Colorado",
+    "claro-marcador": "izquierda"
+  },
+  "open_truck-stop_mooncatchers": {
+    "title": "Truck Stop vs. Mooncatchers",
+    "claro": "Mooncatchers",
+    "oscuro": "Truck Stop",
+    "claro-marcador": "izquierda"
+  }
+}

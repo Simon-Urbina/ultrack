@@ -216,6 +216,7 @@ erDiagram
         text video_path
         numeric fps
         jsonb homography_matrix
+        jsonb sides
         varchar status
     }
     tracking_frames {
@@ -247,7 +248,13 @@ erDiagram
 
 Borrar un partido borra en cascada sus frames, eventos y análisis. `status` pasa de `processing` a `done` o `error`.
 
-El pipeline todavía no rellena `throw_type`, `epv_before` ni `epv_after`. `yards_gained_m` son metros hacia la endzone rival, y queda vacío si no se indicó la dirección de ataque. La dirección sale del marcador de la transmisión (`events/scoreboard.py`), que se lee cada medio segundo: cambia con cada punto, y la segunda parte empieza al contrario que el partido. Un punto que suma el marcador sin que se viera el gol se guarda como gol sin jugadores ni posición. Los marcadores de repeticiones y resúmenes se ignoran porque duran poco.
+El pipeline todavía no rellena `throw_type`, `epv_before` ni `epv_after`. `yards_gained_m` son metros hacia la endzone rival, y queda vacío si no se indicó la dirección de ataque. La dirección sale del marcador de la transmisión (`events/scoreboard.py`), que se lee cada medio segundo: cambia con cada punto, y la segunda parte empieza al contrario que el partido. Un punto que suma el marcador sin que se viera el gol se guarda como gol sin jugadores ni posición. Los marcadores de repeticiones y resúmenes se ignoran porque duran poco. Los cambios de lado quedan en `matches.sides`, y con ellos el dashboard pinta la zona de gol que defiende cada equipo; si está vacío, las deja sin nombre.
+
+Cuando un aviso tapa la parte y el reloj (GAME TO 14, SOFT CAP, UNIVERSE, HALFTIME, FINAL, GENDER RATIO), los puntos se leen igual y se mantiene la parte. Si ese marcador retrocede o salta más de 3 puntos, es la repetición de otro partido y se ignora.
+
+**Primer partido completo.** Estados Unidos vs. Colombia (de 1:59 a 46:40 del video): salieron los 25 puntos que muestra el marcador y ninguno de más. Falta el que ganó el partido, 14-12, porque la transmisión no llegó a mostrarlo. La cancha quedó ubicada en el 84 % de los frames. El lado hacia donde ataca cada equipo coincide con la posición de los jugadores en 21 de los 24 goles que se pudieron comprobar. Solo se detectaron 27 pases en todo el partido: hasta entrenar el detector de la fase 06, los pases y turnovers no sirven.
+
+Tardó 65 min en una RTX 3060 de portátil: 41 fps de media, con la GPU a 86 °C casi todo el tiempo y frenada por temperatura en el 71 % de las lecturas (de unos 1.800 a 900 MHz). No hubo errores ni bajones de potencia. La GPU solo estuvo ocupada un 46 %: el resto del tiempo espera a la CPU, que decodifica el video y sigue a los jugadores.
 
 El marcador de Ultiworld (14 de los 19 partidos) se lee con plantillas. En cualquier otro, `events/digits.py` mira 120 cuadros de todo el video y busca dos números alineados que suban de a poco: el reloj cambia demasiado y el puesto no cambia. Compara los dígitos con las formas de 323 tipografías (`digit_shapes.npz`). Encuentra los puntos en los 19 partidos y tarda entre 45 s y 3 min por video. Límites: los dígitos deben medir al menos 16 px de alto en 1080p, y en un clip donde el marcador no cambia no se encuentra. Fuera de Ultiworld, la segunda parte se da por empezada cuando un equipo llega a 8; falla si el medio tiempo llega por reloj o se juega por cuartos, como en la UFA. Sin marcador, la dirección se invierte con cada gol detectado.
 

@@ -2,7 +2,7 @@
 
 Registro de avance por fases. El número de cada fase encabeza sus commits: `06 - Descripción`.
 
-**Ahora:** fase 09, eventos. La fase 08 espera a poder dejar el PC encendido para procesar un partido completo. La fase 06 está en pausa: falta marcar el disco en 500 frames.
+**Ahora:** fase 09, eventos. El primer partido completo ya está en el dashboard. La fase 06 está en pausa: falta marcar el disco en 500 frames, y sin eso los pases y turnovers no son confiables.
 
 | Fase | Tema | Estado |
 |---|---|---|
@@ -84,7 +84,10 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 
 ### 08 · Primer partido real completo
 
-- [ ] Procesar un partido de principio a fin y verlo en el dashboard
+- [x] Procesar un partido de principio a fin y verlo en el dashboard: Estados Unidos vs. Colombia, 44 min 41 s de juego en 65 min
+- [x] Comparar sus goles con el marcador del video: los 25 puntos que muestra, y ninguno inventado
+- [ ] Sumar el punto que gana el partido cuando la transmisión termina sin ponerlo en el marcador
+- [ ] Excluir a entrenadores y consejeros que pasan por delante de la cámara
 - [x] Probar 62 s reales de punta a punta, hasta el dashboard
 - [x] Reiniciar seguimiento y posesión en cada corte
 - [x] Excluir público y banca
@@ -105,6 +108,8 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Leer el marcador de la transmisión: corrige la dirección de ataque y suma los goles que no se vieron
 - [x] Leer marcadores de cualquier diseño, sin decirle dónde están los puntos (encontrados en los 19 partidos)
 - [x] Quitar un gol si el marcador no lo suma
+- [x] Leer el marcador cuando un aviso tapa el reloj (GAME TO 14, SOFT CAP, UNIVERSE, HALFTIME, FINAL)
+- [x] Mostrar en la cancha qué zona de gol defiende cada equipo en cada punto
 - [x] Leer los avisos de falta, pick, travel, violación, offside y lesión que muestra la transmisión
 - [ ] Medio tiempo por reloj y cuartos de la UFA en marcadores que no son de Ultiworld. En la UFA cada cuarto empieza con los lados y el pull contrarios a los del anterior
 - [ ] Cambiar el gol ya guardado cuando la transmisión corrige el marcador

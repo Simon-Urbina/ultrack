@@ -278,7 +278,7 @@ Todavía no forman parte del procesamiento. Se buscaron con `yolo26s-pose` a 192
 | Falta | Un brazo al frente y el otro lo golpea | 2, ninguno en los 37 avisos de falta |
 | Travel | Puños que giran frente al pecho | 0; la postura se confunde con correr o sostener el disco |
 
-En el partido completo USA–Colombia, a 2 imágenes por segundo, los brazos en alto de alguien dentro de la cancha (sin contar manos en la cabeza) coinciden con 10 de 25 goles y 8 de 30 llamadas, y salen 12 veces sin motivo. Sirven como pista, no para decidir un punto por sí solos. La pose no dice de quién es la llamada: muchos jugadores y los asesores repiten la seña.
+En el partido completo USA–Colombia, a 2 imágenes por segundo, los brazos en alto de alguien dentro de la cancha (sin contar manos en la cabeza) coinciden con 10 de 25 goles y 8 de 30 llamadas, y salen 12 veces sin motivo. Sirven como pista, no para decidir un punto por sí solos. Una regla solo para el pick (codos doblados y a la altura de los hombros, manos separadas) se ajustó con USA–Colombia. En los recortes de los demás partidos reconoce 22 de 23 picks y confunde 8 de 51 posturas. En un partido completo falla más: en Fury–Scandal, quitando los momentos de gol, 5 de sus 11 alarmas son picks (revisadas a ojo) y encuentra 3 de los 7 avisados. Sí ve picks que la transmisión no avisa, pero también confunde violaciones, celebraciones y señas de los árbitros, así que no se usa. La pose no dice de quién es la llamada: muchos jugadores y los asesores repiten la seña.
 
 ## Dashboard
 
@@ -345,6 +345,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `calibrate.py video.mp4 [--frame N]` | Marca las 4 esquinas y guarda `<video>.homography.json` |
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
 | `calibrar_movil.py video.mp4 [--ufa]` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla. Con `p` promedia 4 s de video: quita a los jugadores y resalta las líneas gastadas |
+| `procesar_partidos.py [--estado] [--solo nombre] [--camara]` | Lleva todos los partidos por los mismos pasos, uno tras otro: sigue la cámara y, si la cancha ya está calibrada, lo procesa. Los datos de cada partido están en `services/cv-worker/partidos.json`. `--estado` dice qué le falta a cada uno. Reanudable |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
 | `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está (`izquierda`, `derecha`, `arriba` o `abajo`); sin él no se suman los goles que no se vieron. `--desde` y `--hasta`, en segundos, limitan el proceso al partido cuando el video trae resúmenes u otro partido |
 

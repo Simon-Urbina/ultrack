@@ -86,6 +86,10 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 
 - [x] Procesar un partido de principio a fin y verlo en el dashboard: Estados Unidos vs. Colombia, 44 min 41 s de juego en 65 min
 - [x] Comparar sus goles con el marcador del video: los 25 puntos que muestra, y ninguno inventado
+- [x] Un solo comando para que los demás partidos pasen por los mismos pasos (`procesar_partidos.py`)
+- [ ] Seguir la cámara en los otros 18 partidos
+- [ ] Calibrar la cancha y anotar hacia dónde ataca cada equipo en esos 18 partidos
+- [ ] Procesarlos y comparar sus goles con el marcador
 - [ ] Sumar el punto que gana el partido cuando la transmisión termina sin ponerlo en el marcador
 - [ ] Excluir a entrenadores y consejeros que pasan por delante de la cámara
 - [x] Probar 62 s reales de punta a punta, hasta el dashboard
@@ -124,6 +128,7 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [ ] Estimar la pose del jugador que lanza
 - [x] Buscar ejemplos de señas junto a los 116 avisos de los 14 partidos de Ultiworld: 36 de pick, 25 de juego detenido, 7 de violación y 2 de falta
 - [ ] Reunir más ejemplos de falta, y los primeros de travel, gol, stall out, dentro y fuera
+- [x] Probar una regla para el pick: buena en recortes, pero en Fury–Scandal 6 de sus 11 avisos son falsos. No se usa
 - [ ] Reconocer las señas. Los brazos en alto solos no alcanzan: en USA–Colombia aparecen en 10 de 25 goles y 8 de 30 llamadas, con 12 falsas alarmas
 - [ ] Grabar 20 a 30 repeticiones por tipo de lanzamiento
 - [ ] Entrenar el clasificador: backhand, forehand, hammer y scoober

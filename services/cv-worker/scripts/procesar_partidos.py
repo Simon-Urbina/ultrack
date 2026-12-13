@@ -1,4 +1,5 @@
-"""Lleva todos los partidos por los mismos pasos, uno tras otro: seguir la cámara y, si la cancha ya está calibrada, procesarlo.
+"""Lleva todos los partidos por los mismos pasos, uno tras otro: seguir la cámara, unir sus mapas y, si la cancha ya está
+calibrada, procesarlo.
 
 Uso: uv run python services/cv-worker/scripts/procesar_partidos.py [--solo nombre] [--camara] [--estado]
 
@@ -39,6 +40,8 @@ def pending_step(video: Path, done: set[str]) -> str:
         return "listo"
     if not video.with_suffix(".camara.npz").exists():
         return "camara"
+    if not video.with_suffix(".camara_separada.npz").exists():
+        return "unir"
     if not video.with_suffix(".campo.json").exists():
         return "calibrar"
     return "proceso" if "claro-ataca" in MATCHES.get(video.stem, {}) else "datos"  # sin ese lado no se sabe qué es gol
@@ -58,7 +61,7 @@ def run(video: Path, step: str, script: str, *args: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--solo", default="", help="parte del nombre del video")
-    ap.add_argument("--camara", action="store_true", help="solo seguir la cámara, sin procesar")
+    ap.add_argument("--camara", action="store_true", help="solo la cámara, sin procesar")
     ap.add_argument("--estado", action="store_true", help="muestra qué le falta a cada partido y termina")
     args = ap.parse_args()
 
@@ -73,7 +76,9 @@ def main() -> None:
         for v in todo:
             if pending_step(v, done) == "camara":
                 pool.submit(run, v, "camara", "seguir_camara.py")
-    for v in todo:  # uno por uno: comparten la GPU
+    for v in todo:  # desde aquí, uno por uno: comparten la GPU
+        if pending_step(v, done) == "unir":
+            run(v, "unir", "unir_mapas.py")
         if not args.camara and pending_step(v, done) == "proceso":
             run(v, "proceso", "process_video.py", *(f"--{k}={x}" for k, x in MATCHES[v.stem].items()))
 

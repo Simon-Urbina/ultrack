@@ -11,13 +11,18 @@
     "title": "Fury vs. Scandal",
     "claro": "Scandal",
     "oscuro": "Fury",
-    "claro-marcador": "derecha"
+    "claro-marcador": "derecha",
+    "claro-ataca": "derecha",
+    "desde": 66,
+    "hasta": 2931
   },
   "femenino_scandal_grut": {
     "title": "Scandal vs. GRUT",
     "claro": "Scandal",
     "oscuro": "GRUT",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "izquierda",
+    "desde": 106
   },
   "femenino_united-states_france": {
     "title": "Estados Unidos vs. Francia",
@@ -38,13 +43,17 @@
     "title": "Estados Unidos vs. Japón",
     "claro": "Estados Unidos",
     "oscuro": "Japón",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "derecha",
+    "desde": 20
   },
   "mixto_canada_colombia": {
     "title": "Canadá vs. Colombia",
     "claro": "Colombia",
     "oscuro": "Canadá",
-    "claro-marcador": "derecha"
+    "claro-marcador": "derecha",
+    "claro-ataca": "izquierda",
+    "desde": 3
   },
   "mixto_great-britain_netherlands": {
     "title": "Gran Bretaña vs. Países Bajos",

@@ -88,6 +88,7 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Comparar sus goles con el marcador del video: los 25 puntos que muestra, y ninguno inventado
 - [x] Un solo comando para que los demás partidos pasen por los mismos pasos (`procesar_partidos.py`)
 - [x] Segundo partido completo: British Columbia vs. Vermont, en 46 min. Sus 20 goles coinciden con los del marcador
+- [x] Unir en un solo mapa los trozos en que queda la cámara de un partido largo (`unir_mapas.py`)
 - [ ] Seguir la cámara en los otros 17 partidos
 - [ ] Calibrar la cancha y anotar hacia dónde ataca cada equipo en esos 17 partidos
 - [ ] Procesarlos y comparar sus goles con el marcador

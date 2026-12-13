@@ -58,6 +58,13 @@ def _k(f: float) -> np.ndarray:
     return np.diag([f, f, 1.0])
 
 
+def _split(m: np.ndarray) -> tuple[float, np.ndarray]:
+    """Focal y giro de una matriz píxel -> dirección: sus columnas son las de un giro, salvo por la focal."""
+    f = np.linalg.norm(m[:, 2]) / np.sqrt((m[:, 0] @ m[:, 0] + m[:, 1] @ m[:, 1]) / 2)
+    u, _, vt = np.linalg.svd(m @ _k(f) * np.sign(np.linalg.det(m)))
+    return f, u @ vt
+
+
 def _propagate(n: int, pairs: list[Pair], known: dict[int, np.ndarray]) -> np.ndarray | None:
     """Focal y giro de cada cuadro (n, 4): parte de los conocidos y sigue por las parejas con más coincidencias."""
     links: dict[int, list] = {i: [] for i in range(n)}
@@ -71,23 +78,27 @@ def _propagate(n: int, pairs: list[Pair], known: dict[int, np.ndarray]) -> np.nd
         for _, b, h in sorted(links[a], key=lambda x: -x[0]):  # h: a -> b
             if b in rot:
                 continue
-            m = np.linalg.inv(_k(focal[a])) @ np.linalg.inv(h)  # sus columnas son las de un giro, salvo la focal de b
-            f = np.linalg.norm(m[:, 2]) / np.sqrt((m[:, 0] @ m[:, 0] + m[:, 1] @ m[:, 1]) / 2)
-            u, _, vt = np.linalg.svd(m @ _k(f) * np.sign(np.linalg.det(m)))
-            focal[b], rot[b] = f, rot[a] @ u @ vt
+            focal[b], turn = _split(np.linalg.inv(_k(focal[a])) @ np.linalg.inv(h))
+            rot[b] = rot[a] @ turn
             queue.append(b)
     if len(rot) < n:
         return None
     return np.array([[np.log(focal[i]), *cv2.Rodrigues(rot[i])[0].ravel()] for i in range(n)])
 
 
+def to_rays(params: np.ndarray) -> list[np.ndarray]:
+    """Matriz píxel -> dirección de cada cuadro."""
+    return [cv2.Rodrigues(r[1:])[0] @ np.linalg.inv(_k(np.exp(np.clip(r[0], *LOG_FOCAL)))) for r in params]
+
+
 def _to_refs(params: np.ndarray, root: int) -> list[np.ndarray]:
-    world = [cv2.Rodrigues(r[1:])[0] @ np.linalg.inv(_k(np.exp(np.clip(r[0], *LOG_FOCAL)))) for r in params]  # cuadro -> dirección
+    world = to_rays(params)
     back = np.linalg.inv(world[root])
     return [back @ w for w in world]
 
 
-def _solve(n: int, pairs: list[Pair], root: int) -> list[np.ndarray] | None:
+def _solve(n: int, pairs: list[Pair], root: int) -> np.ndarray | None:
+    """Focal y giro de cada cuadro (n, 4), o None si no están todos conectados."""
     def residuals(x: np.ndarray) -> np.ndarray:
         refs = _to_refs(x.reshape(-1, 4), root)
         with np.errstate(all="ignore"):
@@ -111,7 +122,7 @@ def _solve(n: int, pairs: list[Pair], root: int) -> list[np.ndarray] | None:
         refs = _to_refs(x, root)
         err = [np.median(_errors(refs, [p])) for p in pairs]
         if np.mean(err) < best_err:
-            best, best_err = refs, np.mean(err)
+            best, best_err = x, np.mean(err)
         # Un cuadro que arranca muy lejos se queda atascado: se recoloca desde un vecino bien ajustado y se repite.
         good = {i: x[i] for i in range(n)
                 if np.median([e for e, p in zip(err, pairs) if i in p[:2]]) < STUCK_PX}
@@ -146,6 +157,7 @@ def key_corrections(tracker: CameraTracker, frame_size: tuple[int, int]) -> list
             continue
         if new is None:
             continue
+        new = _to_refs(new, 0)
         before, after = np.percentile(_errors(old, pairs), 90), np.percentile(_errors(new, pairs), 90)
         print(f"Mapa {map_id}: {len(keys)} cuadros clave, error p90 de {before / s:.1f} a {after / s:.1f} px"
               f"{'' if after < before else ' (no mejora, se deja igual)'}", flush=True)

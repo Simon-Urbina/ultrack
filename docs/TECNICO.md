@@ -171,7 +171,7 @@ Los parámetros se ajustaron con esos mismos dos minutos, así que en otros part
 | Cámara | Pasos | Archivos junto al video |
 |---|---|---|
 | Fija | `calibrate.py`: marcar las 4 esquinas exteriores | `<video>.homography.json` |
-| Móvil | `seguir_camara.py` y luego `calibrar_movil.py` | `<video>.camara.npz`, `<video>.campo.json` |
+| Móvil | `seguir_camara.py`, `unir_mapas.py` si quedaron varios mapas, y luego `calibrar_movil.py` | `<video>.camara.npz`, `<video>.campo.json` |
 
 Si están los dos archivos de cámara móvil, tienen prioridad.
 
@@ -184,6 +184,8 @@ flowchart LR
 **Seguimiento.** Una cámara que gira y hace zoom desde un punto fijo relaciona dos frames con una homografía. Entre frames vecinos se usa flujo óptico; cada 30 frames se compara con cuadros clave (SIFT) para corregir la deriva. Un corte se detecta cuando los puntos dejan de seguir un movimiento común. En un fundido eso no pasa, así que una posición que ningún cuadro clave confirma en 1 s se anula, junto con los frames que dependían de ella. La nueva toma se busca entre los cuadros clave y, si no aparece en 15 frames, abre un mapa nuevo. El marcador y los logos se enmascaran porque están quietos en pantalla y harían pasar una toma por otra. También se descartan las coincidencias que aplastan o voltean la imagen, algo que ninguna cámara hace.
 
 **Ajuste global.** Al terminar, `refine.py` corrige todos los cuadros clave a la vez con el modelo real de la cámara (distancia focal y giro). Sin este paso el error se acumula en los paneos largos: en Estados Unidos vs. Colombia el peor desacuerdo medido bajó de 441 a 13 px.
+
+**Un solo mapa.** Un partido largo suele quedar repartido en varios mapas de la misma cámara, porque la luz y el zoom cambian. `unir_mapas.py` (con `join.py`) compara 160 vistas de todo el video, ajusta a la vez el giro y el zoom de las que encajan entre sí y ubica con ellas un frame cada 90. Los de en medio conservan el movimiento ya seguido. En Fury vs. Scandal pasó de 43 mapas, el mayor con el 43,7 % del video, a uno solo con el 85,4 %; las tomas que quedaron fuera y se revisaron son de otras cámaras. El desacuerdo entre frames ubicados es de 1 px de mediana y 24 px en el peor 5 %, y las 15 marcas de la cancha quedaron a menos de 0,7 m.
 
 **Marcas.** Un cruce de dos líneas aporta dos coordenadas y un punto sobre una línea aporta una. Hacen falta 8 en total, repartidas en varias líneas y en frames distintos del mismo mapa. Si se repite el seguimiento, las marcas siguen valiendo: la matriz se recalcula a partir de ellas.
 
@@ -344,8 +346,9 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `marcar_disco.py [--meta 500]` | Ventana para marcar el disco con un clic. Guarda en cada paso |
 | `calibrate.py video.mp4 [--frame N]` | Marca las 4 esquinas y guarda `<video>.homography.json` |
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
+| `unir_mapas.py video.mp4` | Junta en uno los mapas que dejó `seguir_camara.py`, para calibrar la cancha una sola vez. Conserva el seguimiento original en `<video>.camara_separada.npz`. Si unidos cubren menos que el mapa más grande, no cambia nada |
 | `calibrar_movil.py video.mp4 [--ufa]` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla. Con `p` promedia 4 s de video: quita a los jugadores y resalta las líneas gastadas |
-| `procesar_partidos.py [--estado] [--solo nombre] [--camara]` | Lleva todos los partidos por los mismos pasos, uno tras otro: sigue la cámara y, si la cancha ya está calibrada, lo procesa. Los datos de cada partido están en `services/cv-worker/partidos.json`. `--estado` dice qué le falta a cada uno. Reanudable |
+| `procesar_partidos.py [--estado] [--solo nombre] [--camara]` | Lleva todos los partidos por los mismos pasos, uno tras otro: sigue la cámara, une sus mapas y, si la cancha ya está calibrada, lo procesa. Los datos de cada partido están en `services/cv-worker/partidos.json`. `--estado` dice qué le falta a cada uno. Reanudable |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
 | `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está (`izquierda`, `derecha`, `arriba` o `abajo`); sin él no se suman los goles que no se vieron. `--desde` y `--hasta`, en segundos, limitan el proceso al partido cuando el video trae resúmenes u otro partido |
 

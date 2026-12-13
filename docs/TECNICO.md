@@ -266,6 +266,20 @@ La flecha blanca del marcador de Ultiworld señala a quien recibe el pull. Con e
 
 `has_disc` solo aparece en `players` para quien tiene el disco.
 
+#### Señas con las manos (en estudio)
+
+Todavía no forman parte del procesamiento. Se buscaron con `yolo26s-pose` a 1920 px y 4 imágenes por segundo, desde 10 s antes hasta 2 s después de cada uno de los 116 avisos, y los 184 recortes se revisaron a ojo:
+
+| Seña (WFDF) | Postura | Ejemplos |
+|---|---|---|
+| Pick | Brazos arriba, codos doblados y puños hacia la cabeza | 36, en 22 de los 37 avisos de pick |
+| Juego detenido | Brazos cruzados o agitados sobre la cabeza | 25 |
+| Violación | Brazos en V sobre la cabeza | 7, en 3 de los 4 avisos |
+| Falta | Un brazo al frente y el otro lo golpea | 2, ninguno en los 37 avisos de falta |
+| Travel | Puños que giran frente al pecho | 0; la postura se confunde con correr o sostener el disco |
+
+En el partido completo USA–Colombia, a 2 imágenes por segundo, los brazos en alto de alguien dentro de la cancha (sin contar manos en la cabeza) coinciden con 10 de 25 goles y 8 de 30 llamadas, y salen 12 veces sin motivo. Sirven como pista, no para decidir un punto por sí solos. La pose no dice de quién es la llamada: muchos jugadores y los asesores repiten la seña.
+
 ## Dashboard
 
 | Zona | Componente | Muestra |

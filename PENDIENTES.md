@@ -122,7 +122,9 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 ### 10 · Pose y tipo de lanzamiento
 
 - [ ] Estimar la pose del jugador que lanza
-- [ ] Reconocer las señas: gol, falta, travel, pick, stall out, dentro y fuera. Hace falta reunir ejemplos de los partidos
+- [x] Buscar ejemplos de señas junto a los 116 avisos de los 14 partidos de Ultiworld: 36 de pick, 25 de juego detenido, 7 de violación y 2 de falta
+- [ ] Reunir más ejemplos de falta, y los primeros de travel, gol, stall out, dentro y fuera
+- [ ] Reconocer las señas. Los brazos en alto solos no alcanzan: en USA–Colombia aparecen en 10 de 25 goles y 8 de 30 llamadas, con 12 falsas alarmas
 - [ ] Grabar 20 a 30 repeticiones por tipo de lanzamiento
 - [ ] Entrenar el clasificador: backhand, forehand, hammer y scoober
 

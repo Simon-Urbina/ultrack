@@ -16,14 +16,17 @@ from ultimate_cv.events.digits import ScoreSlots, locate_score
 
 # (x0, y0, x1, y1) en 1920x1080
 LEFT_BOX, RIGHT_BOX, PERIOD_BOX = (783, 962, 868, 1016), (1300, 962, 1385, 1016), (1403, 962, 1487, 1018)
+CLOCK_BOX = (1403, 962, 1650, 1014)  # la parte y el reloj, o un aviso: GAME TO 14, SOFT CAP, UNIVERSE, HALFTIME, FINAL...
 ARROW_BOXES = {"left": (877, 985, 882, 996), "right": (1393, 985, 1399, 996)}  # punta blanca junto a los puntos
 DIGIT_H, DIGIT_W = 46, 44
 DIGIT_MIN_HEIGHT = 39  # los dígitos miden de 41 a 43 px de alto
 MAX_DIFF = 0.1         # fracción de píxeles distintos de la plantilla
+MIN_WHITE = 0.6        # de CLOCK_BOX, que siempre es texto oscuro sobre blanco
 
 LOCATE_FRAMES = 120    # repartidos por todo el video
 HALF_AT = 8            # la segunda parte empieza cuando alguien llega a 8, en partidos a 15
 NEXT_HOLD_SEC = 2.0    # cuánto debe durar en pantalla el marcador que toca (un punto más)
+NOTICE_MAX_JUMP = 3    # puntos: un aviso con más diferencia es de la repetición de otro partido
 JUMP_HOLD_SEC = 20.0   # y cualquier otro: los resúmenes enseñan marcadores viejos unos segundos
 
 _templates = cv2.imread(str(Path(__file__).with_name("scoreboard_digits.png")), cv2.IMREAD_GRAYSCALE)
@@ -34,7 +37,7 @@ PERIODS = np.array(np.hsplit(cv2.imread(str(Path(__file__).with_name("scoreboard
 class Score(NamedTuple):
     left: int   # o el de arriba
     right: int  # o el de abajo
-    half: int  # 1 o 2
+    half: int  # 1 o 2; 0 si un aviso la tapa
 
     @property
     def total(self) -> int:
@@ -44,10 +47,10 @@ class Score(NamedTuple):
 def read_score(frame: np.ndarray) -> Score | None:
     """Marcador de Ultiworld en un frame BGR completo. None si no está en pantalla o es otro."""
     half = _closest(_crop(frame, PERIOD_BOX) < 128, PERIODS)
-    if half is None:
+    if half is None and (_crop(frame, CLOCK_BOX) > 200).mean() < MIN_WHITE:
         return None
     left, right = _number(_crop(frame, LEFT_BOX)), _number(_crop(frame, RIGHT_BOX))
-    return None if left is None or right is None else Score(left, right, half + 1)
+    return None if left is None or right is None else Score(left, right, 0 if half is None else half + 1)
 
 
 def read_receiver(frame: np.ndarray) -> str | None:
@@ -126,6 +129,16 @@ class ScoreTracker:
         self.score: Score | None = None
         self.flipped = False
         self._seen: tuple[Score, int] | None = None  # (lectura distinta de la vigente, frame en que apareció)
+
+    def known_half(self, reading: Score | None) -> Score | None:
+        """La lectura con la parte que se está jugando, si un aviso la tapaba. None si ese aviso no sigue a este marcador."""
+        if reading is None or reading.half:
+            return reading
+        old = self.score
+        if old is None:
+            return reading._replace(half=2 if max(reading[:2]) >= HALF_AT else 1)
+        follows = reading.left >= old.left and reading.right >= old.right and reading.total - old.total <= NOTICE_MAX_JUMP
+        return reading._replace(half=old.half) if follows else None
 
     def update(self, frame_idx: int, reading: Score | None) -> tuple[Score | None, Score] | None:
         """(anterior, nuevo) cuando el marcador cambia de verdad; si no, None."""

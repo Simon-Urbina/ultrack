@@ -55,6 +55,11 @@ def insert_events(conn: psycopg.Connection, match_id: int, events) -> None:
     conn.commit()
 
 
+def set_sides(conn: psycopg.Connection, match_id: int, sides: list[tuple[int, str]]) -> None:
+    conn.execute("UPDATE matches SET sides = %s WHERE id = %s", (json.dumps(sides), match_id))
+    conn.commit()
+
+
 def set_status(conn: psycopg.Connection, match_id: int, status: str) -> None:
     conn.execute("UPDATE matches SET status = %s WHERE id = %s", (status, match_id))
     conn.commit()

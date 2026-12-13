@@ -117,6 +117,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
     read_score = find_reader(video_path) if light_attacks or light_score else lambda frame: None
     scoreboard, score_step = ScoreTracker(fps), max(1, round(SCORE_EVERY_SEC * fps))
     calls, receiver = CallTracker(fps), None
+    sides = [(first, light_attacks)] if light_attacks else []
 
     with db.connect() as conn:
         match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None,
@@ -130,7 +131,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                         tracker.reset()
                         sm.reset()
                     if fidx % score_step == 0:
-                        reading = read_score(frame)
+                        reading = scoreboard.known_half(read_score(frame))
                         if change := scoreboard.update(fidx, reading):
                             direction = {t: -d if scoreboard.flipped else d for t, d in ATTACK[light_attacks].items()}
                             events.extend(sm.score_changed(fidx, scoring_team(change, light_score), direction))
@@ -144,6 +145,8 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                                 sm.receiving("A" if side == light_score else "B")
                         if call := calls.update(fidx, read_call(frame)):
                             events.append(GameEvent(call, None, None, None, fidx, fidx))
+                    if sides and sm.attack_direction != ATTACK[sides[-1][1]]:  # lo cambia el marcador o un gol visto
+                        sides.append((fidx, "right" if sm.attack_direction["A"] > 0 else "left"))
                     homography = projector.at(fidx)
                     if homography is None:  # sin ubicar en la cancha (otra cámara, repetición): no hay metros
                         buffer.append((fidx, round(fidx / fps, 3), None, None, [], None))
@@ -179,6 +182,8 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                         events = []
             db.copy_tracking_frames(conn, match_id, buffer)
             db.insert_events(conn, match_id, events)
+            if sides:
+                db.set_sides(conn, match_id, sides)
             db.set_status(conn, match_id, "done")
         except Exception:
             db.set_status(conn, match_id, "error")

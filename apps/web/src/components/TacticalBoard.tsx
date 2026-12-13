@@ -19,13 +19,15 @@ export function TacticalBoard({ data, frame }: { data: MatchData; frame: Trackin
       ctx.fillStyle = i % 2 ? "#281A40" : "#241739";
       ctx.fillRect(X(m), Y(0), Math.min(STRIPE_M, FIELD_L - m) * k + 0.5, FIELD_W * k);
     }
-    // Endzones con el tinte del equipo que defiende cada una (A defiende la izquierda)
+    // Endzones con el tinte y el nombre del equipo que defiende cada una: cambian con cada punto
+    const side = (data.sides?.filter(([from]) => from <= (frame?.frame_idx ?? 0)).at(-1) ?? data.sides?.[0])?.[1];
+    const defends = side && (side === "right" ? ["A", "B"] as const : ["B", "A"] as const); // [izquierda, derecha]
     const tint = (x0: number, rgb: string) => {
       const g = ctx.createLinearGradient(X(x0), 0, X(x0 + ENDZONE), 0);
       g.addColorStop(x0 === 0 ? 0 : 1, `rgba(${rgb},0.28)`); g.addColorStop(x0 === 0 ? 1 : 0, `rgba(${rgb},0.06)`);
       ctx.fillStyle = g; ctx.fillRect(X(x0), Y(0), ENDZONE * k, FIELD_W * k);
     };
-    tint(0, TEAM_RGB.A); tint(FIELD_L - ENDZONE, TEAM_RGB.B);
+    if (defends) { tint(0, TEAM_RGB[defends[0]]); tint(FIELD_L - ENDZONE, TEAM_RGB[defends[1]]); }
 
     ctx.strokeStyle = "rgba(243,238,251,0.45)"; ctx.lineWidth = 1.25;
     ctx.strokeRect(X(0), Y(0), FIELD_L * k, FIELD_W * k);
@@ -39,9 +41,9 @@ export function TacticalBoard({ data, frame }: { data: MatchData; frame: Trackin
     ctx.font = `500 12px ${DISPLAY}`; ctx.fillStyle = "#A99CC4"; ctx.textAlign = "center";
     for (let m = 0; m <= FIELD_L; m += 20) ctx.fillText(m ? `${m} m` : "0", X(m), Y(FIELD_W) + 14);
     ctx.font = `600 15px ${DISPLAY}`; ctx.fillStyle = "rgba(243,238,251,0.6)";
-    for (const [cx, name] of [[ENDZONE / 2, data.teamA], [FIELD_L - ENDZONE / 2, data.teamB]] as const) {
+    if (defends) for (const [cx, team] of [[ENDZONE / 2, defends[0]], [FIELD_L - ENDZONE / 2, defends[1]]] as const) {
       ctx.save(); ctx.translate(X(cx), Y(FIELD_W / 2)); ctx.rotate(-Math.PI / 2);
-      ctx.fillText(name, 0, 4); ctx.restore();
+      ctx.fillText(team === "A" ? data.teamA : data.teamB, 0, 4); ctx.restore();
     }
     ctx.textAlign = "start";
 

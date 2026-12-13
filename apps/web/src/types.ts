@@ -64,6 +64,8 @@ export interface MatchData {
   frameSize: { w: number; h: number } | null;
   videoUrl: string | null;
   field: "wfdf" | "ufa";
+  /** Hacia dónde ataca el equipo A desde cada frame; null si no se sabe. */
+  sides: [frame: number, side: "left" | "right"][] | null;
   frames: TrackingFrame[];
   events: GameEvent[];
   advice: Record<number, string>;

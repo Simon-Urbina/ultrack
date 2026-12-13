@@ -1,6 +1,6 @@
 import numpy as np
 
-from ultimate_cv.events.scoreboard import (ARROW_BOXES, DIGITS, LEFT_BOX, PERIOD_BOX, PERIODS, RIGHT_BOX, Score, ScoreTracker,
+from ultimate_cv.events.scoreboard import (ARROW_BOXES, CLOCK_BOX, DIGITS, LEFT_BOX, PERIOD_BOX, PERIODS, RIGHT_BOX, Score, ScoreTracker,
                                            read_receiver, read_score)
 
 
@@ -27,6 +27,20 @@ def test_reads_points_and_half_with_light_or_dark_text():
     assert read_score(_frame("13", "9", 2, dark_text=True)) == (13, 9, 2)
     assert read_score(np.zeros((1080, 1920, 3), np.uint8)) is None
     assert read_score(np.random.default_rng(0).integers(0, 255, (1080, 1920, 3), np.uint8)) is None
+
+
+def test_a_notice_over_the_clock_keeps_the_half():
+    frame = _frame("13", "12", 2)
+    x0, y0, x1, y1 = CLOCK_BOX
+    frame[y0:y1, x0:x1] = 255
+    frame[y0 + 12:y1 - 12, x0 + 40:x1 - 40:2] = 0  # GAME TO 14
+    notice = read_score(frame)
+    assert notice == (13, 12, 0)
+    t = ScoreTracker(fps=10)
+    assert t.known_half(notice).half == 2 and t.known_half(Score(7, 5, 0)).half == 1 and t.known_half(None) is None
+    _play(t, 0, 21, Score(12, 12, 2))
+    assert _play(t, 300, 3, t.known_half(notice)) == [((12, 12, 2), (13, 12, 2))]
+    assert t.known_half(Score(13, 17, 0)) is None and t.known_half(Score(9, 9, 0)) is None  # otro partido
 
 
 def _play(tracker, start, seconds, score):

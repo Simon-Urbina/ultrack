@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS matches (
 );
 -- Medidas de la cancha: 'wfdf' o 'ufa'.
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS field_type VARCHAR(10) NOT NULL DEFAULT 'wfdf';
+-- Hacia dónde ataca el equipo A y desde qué frame: [[frame, 'left' | 'right'], ...]. NULL si no se indicó al procesar.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS sides JSONB;
 
 -- Una fila por frame procesado. players = [{id, team, x, y, has_disc}]
 CREATE TABLE IF NOT EXISTS tracking_frames (

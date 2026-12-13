@@ -46,10 +46,10 @@ const Marks = memo(function Marks({ data, dur, selectedId, onSelect }: { data: M
     <div className="pointer-events-none relative">
       <div className="relative h-8 overflow-hidden rounded-md bg-raise">
         {poss.map((p, i) => (
-          <div key={i} className="absolute inset-y-0 truncate border-l-2 px-1.5 text-[12px] leading-8"
+          <div key={i} className="@container absolute inset-y-0 border-l-2 text-[12px] leading-8"
             style={{ left: pct(p.startFrame), width: pct(p.endFrame - p.startFrame),
               background: `rgba(${TEAM_RGB[p.team]},0.3)`, borderColor: `rgb(${TEAM_RGB[p.team]})` }}>
-            {p.team === "A" ? data.teamA : data.teamB}, {p.passes} {p.passes === 1 ? "pase" : "pases"}
+            <span className="hidden truncate px-1.5 @min-[90px]:block">{p.team === "A" ? data.teamA : data.teamB}, {p.passes} {p.passes === 1 ? "pase" : "pases"}</span>
           </div>
         ))}
       </div>

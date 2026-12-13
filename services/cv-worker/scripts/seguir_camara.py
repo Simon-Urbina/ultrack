@@ -6,6 +6,7 @@ Guarda <video>.camara.npz: map_ids (N,) con el mapa de cada frame (-1 = sin ubic
 cuts (N,), True donde empieza otra toma.
 """
 import argparse
+import pickle
 import time
 from pathlib import Path
 
@@ -35,21 +36,29 @@ tracker = CameraTracker(overlay_mask(samples))
 del samples
 cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
 
-map_ids, to_map, key_ids, cuts, t0 = [], [], [], [], time.perf_counter()
-while True:
-    ok, frame = cap.read()
-    if not ok:
-        break
-    h = tracker.update(frame)
-    if tracker.discard:
-        map_ids[-tracker.discard:] = [-1] * tracker.discard
-        to_map[-tracker.discard:] = [np.full((3, 3), np.nan)] * tracker.discard
-    map_ids.append(-1 if h is None else tracker.map_id)
-    to_map.append(np.full((3, 3), np.nan) if h is None else h)
-    key_ids.append(tracker.key_idx)
-    cuts.append(tracker.cut)
-    if len(map_ids) % 5000 == 0:
-        print(f"{len(map_ids)}/{total} frames, {len(map_ids) / (time.perf_counter() - t0):.0f} por segundo", flush=True)
+partial = video.with_suffix(".camara.parcial.pkl")  # el seguimiento tarda horas: si falla la corrección, no se repite
+if partial.exists():
+    map_ids, to_map, key_ids, cuts, tracker.keys = pickle.loads(partial.read_bytes())
+    print(f"Seguimiento recuperado de {partial.name}", flush=True)
+else:
+    map_ids, to_map, key_ids, cuts, t0 = [], [], [], [], time.perf_counter()
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        h = tracker.update(frame)
+        if tracker.discard:
+            map_ids[-tracker.discard:] = [-1] * tracker.discard
+            to_map[-tracker.discard:] = [np.full((3, 3), np.nan)] * tracker.discard
+        map_ids.append(-1 if h is None else tracker.map_id)
+        to_map.append(np.full((3, 3), np.nan) if h is None else h)
+        key_ids.append(tracker.key_idx)
+        cuts.append(tracker.cut)
+        if len(map_ids) % 5000 == 0:
+            print(f"{len(map_ids)}/{total} frames, {len(map_ids) / (time.perf_counter() - t0):.0f} por segundo", flush=True)
+    tmp = partial.with_suffix(".tmp")
+    tmp.write_bytes(pickle.dumps((map_ids, to_map, key_ids, cuts, tracker.keys)))
+    tmp.replace(partial)
 if not map_ids:
     raise SystemExit("No se leyó ningún frame")
 
@@ -59,6 +68,7 @@ to_map = [h if i < 0 else fixes[k] @ h for i, k, h in zip(ids, key_ids, to_map)]
 cap.release()
 out = video.with_suffix(".camara.npz")
 np.savez_compressed(out, map_ids=ids, to_map=np.array(to_map), cuts=np.array(cuts))
+partial.unlink()
 found, counts = np.unique(ids[ids >= 0], return_counts=True)
 print(f"Ubicados {np.mean(ids >= 0):.1%} de {len(ids)} frames en {len(found)} mapas; "
       f"el mayor cubre {counts.max(initial=0) / len(ids):.1%}. Guardado en {out.name}")

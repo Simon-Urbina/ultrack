@@ -20,6 +20,7 @@ PAIR_POINTS = 40        # puntos por pareja de cuadros: de sobra para 4 incógni
 MIN_PAIR_RATIO = 0.5
 STUCK_PX = 10.0         # a WORK_W de ancho: un cuadro con más error típico que esto quedó atascado
 MAX_REPLACE = 5
+LOG_FOCAL = np.log(np.array([0.2, 50]) * WORK_W)  # fuera de esto no hay lente real y las matrices no se pueden invertir
 
 Pair = tuple[int, int, np.ndarray, np.ndarray, np.ndarray]  # i, j, puntos en i, puntos en j, homografía i -> j
 
@@ -81,7 +82,7 @@ def _propagate(n: int, pairs: list[Pair], known: dict[int, np.ndarray]) -> np.nd
 
 
 def _to_refs(params: np.ndarray, root: int) -> list[np.ndarray]:
-    world = [cv2.Rodrigues(r[1:])[0] @ np.linalg.inv(_k(np.exp(r[0]))) for r in params]  # cuadro -> dirección
+    world = [cv2.Rodrigues(r[1:])[0] @ np.linalg.inv(_k(np.exp(np.clip(r[0], *LOG_FOCAL)))) for r in params]  # cuadro -> dirección
     back = np.linalg.inv(world[root])
     return [back @ w for w in world]
 
@@ -138,7 +139,11 @@ def key_corrections(tracker: CameraTracker, frame_size: tuple[int, int]) -> list
         keys = [tracker.keys[i] for i in idx]
         pairs = _pairs(keys, center)
         old = [shift @ k.to_ref @ np.linalg.inv(shift) for k in keys]
-        new = _solve(len(keys), pairs, 0) if pairs else None
+        try:
+            new = _solve(len(keys), pairs, 0) if pairs else None
+        except (np.linalg.LinAlgError, ValueError) as e:  # un mapa que no se deja ajustar no debe perder los demás
+            print(f"Mapa {map_id}: sin corregir ({e})", flush=True)
+            continue
         if new is None:
             continue
         before, after = np.percentile(_errors(old, pairs), 90), np.percentile(_errors(new, pairs), 90)

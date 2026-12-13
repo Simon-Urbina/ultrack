@@ -69,3 +69,9 @@ def test_key_that_starts_far_away_does_not_stay_stuck(monkeypatch):
 
     monkeypatch.setattr(refine, "_propagate", bad_start)
     assert _error(_corrected(tracker), cams) < 0.5
+
+
+def test_a_runaway_focal_does_not_break_the_fit():
+    from ultimate_cv.calibration.refine import _to_refs
+    refs = _to_refs(np.array([[7.0, 0, 0, 0], [900.0, 0, 0.1, 0], [-900.0, 0, 0, 0.1]]), 0)
+    assert all(np.isfinite(np.linalg.inv(r)).all() for r in refs)

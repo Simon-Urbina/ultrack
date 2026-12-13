@@ -87,8 +87,9 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Procesar un partido de principio a fin y verlo en el dashboard: Estados Unidos vs. Colombia, 44 min 41 s de juego en 65 min
 - [x] Comparar sus goles con el marcador del video: los 25 puntos que muestra, y ninguno inventado
 - [x] Un solo comando para que los demás partidos pasen por los mismos pasos (`procesar_partidos.py`)
-- [ ] Seguir la cámara en los otros 18 partidos
-- [ ] Calibrar la cancha y anotar hacia dónde ataca cada equipo en esos 18 partidos
+- [x] Segundo partido completo: British Columbia vs. Vermont, en 46 min. Sus 20 goles coinciden con los del marcador
+- [ ] Seguir la cámara en los otros 17 partidos
+- [ ] Calibrar la cancha y anotar hacia dónde ataca cada equipo en esos 17 partidos
 - [ ] Procesarlos y comparar sus goles con el marcador
 - [ ] Sumar el punto que gana el partido cuando la transmisión termina sin ponerlo en el marcador
 - [ ] Excluir a entrenadores y consejeros que pasan por delante de la cámara

@@ -3,7 +3,9 @@
     "title": "British Columbia vs. Vermont",
     "claro": "British Columbia",
     "oscuro": "Vermont",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "derecha",
+    "desde": 29
   },
   "femenino_fury_scandal": {
     "title": "Fury vs. Scandal",

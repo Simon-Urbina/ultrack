@@ -30,13 +30,17 @@ SCORE_EVERY_SEC = 0.5
 DISC_MARGIN_M = 20.0    # un disco en el aire se proyecta más lejos de lo que está, pero no tanto
 
 
-def iter_batches(video_path: str, batch_size: int) -> Iterator[tuple[int, list[np.ndarray]]]:
+def iter_batches(video_path: str, batch_size: int, first: int = 0,
+                 last: int | None = None) -> Iterator[tuple[int, list[np.ndarray]]]:
+    """Frames desde first hasta last (sin incluirlo), con su número real en el video."""
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise FileNotFoundError(video_path)
-    idx, batch = 0, []
+    idx, batch = first, []
     try:
-        while True:
+        for _ in range(first):  # más lento que saltar, pero exacto: la cámara y la cancha van por número de frame
+            cap.grab()
+        while last is None or idx + len(batch) < last:
             ok, frame = cap.read()
             if not ok:
                 break
@@ -61,12 +65,13 @@ def people_in_field(frame: np.ndarray, det: Detections, homography: np.ndarray,
     return pos[inside], np.array([torso_color(frame, b) for b in boxes[inside]]).reshape(-1, 3)
 
 
-def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detections]], projector: FieldProjector) -> TeamClassifier:
+def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detections]], projector: FieldProjector,
+              first: int = 0, last: int | None = None) -> TeamClassifier:
     """Aprende los dos colores de camiseta antes de procesar, para saber los equipos desde el primer frame."""
     teams, samples = TeamClassifier(), []
     cap = cv2.VideoCapture(video_path)
     try:
-        for k in np.linspace(0, cap.get(cv2.CAP_PROP_FRAME_COUNT) - 1, TEAM_FRAMES).astype(int):
+        for k in np.linspace(first, (last or cap.get(cv2.CAP_PROP_FRAME_COUNT)) - 1, TEAM_FRAMES).astype(int):
             homography = projector.at(int(k))
             if homography is None:
                 continue
@@ -92,19 +97,22 @@ def scoring_team(change: tuple[Score | None, Score], light_score: Literal["left"
 def process_video(video_path: str, title: str, projector: FieldProjector,
                   light_team: str | None = None, dark_team: str | None = None,
                   light_attacks: Literal["left", "right"] | None = None,
-                  light_score: Literal["left", "right"] | None = None) -> int:
+                  light_score: Literal["left", "right"] | None = None,
+                  start_sec: float = 0.0, end_sec: float | None = None) -> int:
     """light_team y dark_team: nombres de los equipos de camiseta más clara y más oscura.
 
     light_attacks: hacia dónde ataca el de camiseta clara en el primer punto. Sin eso no se sabe si un pase avanza o es gol.
     light_score: lado del marcador de la transmisión donde está ("left" también es arriba). Con eso se suman los goles que no se vieron.
+    start_sec y end_sec: parte del video con el partido, si antes o después hay resúmenes u otro partido.
     """
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     cap.release()
+    first, last = round(start_sec * fps), None if end_sec is None else round(end_sec * fps)
 
     detector = YoloDetector()
     tracker = PlayerTracker(fps)
-    teams = fit_teams(video_path, detector.detect_batch, projector)
+    teams = fit_teams(video_path, detector.detect_batch, projector, first, last)
     sm = PossessionStateMachine(fps=fps, attack_direction=ATTACK[light_attacks], field_size=projector.size)
     read_score = find_reader(video_path) if light_attacks or light_score else lambda frame: None
     scoreboard, score_step = ScoreTracker(fps), max(1, round(SCORE_EVERY_SEC * fps))
@@ -115,7 +123,7 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                                    light_team, dark_team, projector.field_type)
         buffer, events = [], []
         try:
-            for start, frames in iter_batches(video_path, settings.batch_size):
+            for start, frames in iter_batches(video_path, settings.batch_size, first, last):
                 for offset, (frame, det) in enumerate(zip(frames, detector.detect_batch(frames))):
                     fidx = start + offset
                     if projector.is_cut(fidx):

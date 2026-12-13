@@ -118,3 +118,8 @@ def test_rejects_matches_that_flatten_the_image():
     k = np.array([[f, 0, 480], [0, f, 270], [0, 0, 1]])
     turn = k @ np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]) @ np.linalg.inv(k)
     assert _stretch(turn, np.array([480, 270])) < MAX_STRETCH
+
+
+def test_a_view_collapsed_to_a_point_is_rejected():
+    assert _stretch(np.diag([2.0, 2.0, 1.0]), np.array([100.0, 100.0])) == 1
+    assert _stretch(np.diag([0.01, 0.01, 1.0]), np.array([100.0, 100.0])) == np.inf

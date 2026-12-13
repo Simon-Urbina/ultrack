@@ -325,7 +325,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
 | `calibrar_movil.py video.mp4 [--ufa]` | Marca puntos sobre las líneas en cualquier momento y dibuja la cancha encima para comprobarla. Con `p` promedia 4 s de video: quita a los jugadores y resalta las líneas gastadas |
 | `smoke_test.py video.mp4 [--frames 300] [--start 0]` | Video anotado y minimapa en `data/outputs/`, con FPS y VRAM |
-| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está (`izquierda`, `derecha`, `arriba` o `abajo`); sin él no se suman los goles que no se vieron |
+| `process_video.py video.mp4 --title "..." --claro "..." --oscuro "..." --claro-ataca derecha --claro-marcador izquierda` | Pipeline completo hacia PostgreSQL. `--claro-ataca` dice hacia qué lado de la cancha ataca el equipo claro en el primer punto; sin él no se sabe si un pase avanza o es gol. `--claro-marcador` dice en qué lado del marcador de la transmisión está (`izquierda`, `derecha`, `arriba` o `abajo`); sin él no se suman los goles que no se vieron. `--desde` y `--hasta`, en segundos, limitan el proceso al partido cuando el video trae resúmenes u otro partido |
 
 ## Configuración
 

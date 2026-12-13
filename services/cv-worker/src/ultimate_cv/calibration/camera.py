@@ -24,6 +24,7 @@ WORK_W = 960            # ancho al que se trabaja; las homografías se devuelven
 MIN_INLIERS = 25
 MIN_INLIER_RATIO = 0.5  # flujo óptico: en un corte los puntos no siguen un movimiento común
 MAX_STRETCH = 3.0       # dos vistas de la misma cámara a 70° una de otra se deforman menos que esto
+MAX_ZOOM = 6.0          # cuánto puede cambiar el tamaño de una vista a otra de la misma cámara
 RELOC_EVERY = 30
 UNVERIFIED_MAX = 60     # 1 s a 60 fps
 NEW_KEY_OVERLAP = 0.6   # se crea un cuadro clave cuando el más parecido cubre menos de esto
@@ -42,11 +43,12 @@ class _Key:
 
 
 def _stretch(h: np.ndarray, at: np.ndarray) -> float:
-    """Cuánto más estira h en una dirección que en la otra alrededor de un punto; inf si además voltea la imagen."""
+    """Cuánto más estira h en una dirección que en la otra alrededor de un punto; inf si voltea la imagen o la aplasta."""
     x, y, w = h @ [*at, 1.0]
     jac = (h[:2, :2] * w - np.outer([x, y], h[2, :2])) / w**2
     big, small = np.linalg.svd(jac, compute_uv=False)
-    return float(big / small) if np.linalg.det(jac) > 0 else np.inf
+    real = np.linalg.det(jac) > 0 and 1 / MAX_ZOOM < np.sqrt(big * small) < MAX_ZOOM
+    return float(big / small) if real else np.inf
 
 
 def _ransac(src: np.ndarray, dst: np.ndarray, min_ratio: float) -> np.ndarray | None:

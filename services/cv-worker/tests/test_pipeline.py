@@ -3,7 +3,7 @@ import numpy as np
 
 from ultimate_cv.calibration.projector import FieldProjector
 from ultimate_cv.detectors.yolo import Detections
-from ultimate_cv.pipeline import fit_teams, people_in_field
+from ultimate_cv.pipeline import fit_teams, iter_batches, people_in_field
 
 YELLOW, NAVY, RED = (0, 200, 230), (90, 30, 20), (0, 0, 220)  # BGR
 # 1 m = 10 px, con la cancha empezando en (100, 100)
@@ -49,3 +49,14 @@ def test_scoring_team_depends_on_the_side_of_the_scoreboard():
     assert scoring_team(change, None) is None
     assert scoring_team((None, Score(4, 2, 1)), "left") is None
     assert scoring_team((Score(3, 2, 1), Score(4, 3, 1)), "left") is None
+
+
+def test_iter_batches_keeps_real_frame_numbers_inside_a_range(tmp_path):
+    path = str(tmp_path / "v.avi")
+    out = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), 30, (64, 64))
+    for i in range(30):
+        out.write(np.full((64, 64, 3), i * 8, np.uint8))
+    out.release()
+    got = [(start + k, round(float(f.mean()) / 8)) for start, fs in iter_batches(path, 4, 7, 18) for k, f in enumerate(fs)]
+    assert got == [(i, i) for i in range(7, 18)]
+    assert sum(len(fs) for _, fs in iter_batches(path, 4)) == 30

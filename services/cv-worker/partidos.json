@@ -59,13 +59,17 @@
     "title": "Gran Bretaña vs. Países Bajos",
     "claro": "Gran Bretaña",
     "oscuro": "Países Bajos",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "izquierda",
+    "desde": 3
   },
   "mixto_hybrid_polar-bears": {
     "title": "Hybrid vs. Polar Bears",
     "claro": "Hybrid",
     "oscuro": "Polar Bears",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "derecha",
+    "desde": 21
   },
   "mixto_interligas-fecodv_final-2025": {
     "title": "Bogotá vs. Valle (final Interligas 2025)",
@@ -73,40 +77,68 @@
     "oscuro": "Valle",
     "claro-marcador": "izquierda"
   },
+  "mixto_mixtape_red-flag": {
+    "title": "Mixtape vs. Red Flag",
+    "claro": "Mixtape",
+    "oscuro": "Red Flag",
+    "claro-marcador": "arriba",
+    "claro-ataca": "derecha",
+    "desde": 15
+  },
+  "mixto_tiefseetaucher_takeout": {
+    "title": "Tiefseetaucher vs. Takeout",
+    "claro": "Tiefseetaucher",
+    "oscuro": "Takeout",
+    "claro-marcador": "abajo",
+    "claro-ataca": "izquierda",
+    "desde": 168
+  },
   "mixto_united-states_canada": {
     "title": "Estados Unidos vs. Canadá",
     "claro": "Canadá",
     "oscuro": "Estados Unidos",
-    "claro-marcador": "derecha"
+    "claro-marcador": "derecha",
+    "claro-ataca": "derecha",
+    "desde": 29
   },
   "open_belgium_united-states": {
     "title": "Bélgica vs. Estados Unidos",
     "claro": "Estados Unidos",
     "oscuro": "Bélgica",
-    "claro-marcador": "arriba"
+    "claro-marcador": "arriba",
+    "claro-ataca": "izquierda",
+    "desde": 7
   },
   "open_machine_ring-of-fire": {
     "title": "Machine vs. Ring of Fire",
     "claro": "Machine",
     "oscuro": "Ring of Fire",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "derecha",
+    "desde": 137
   },
   "open_mooncatchers_dig": {
     "title": "Mooncatchers vs. DiG",
     "claro": "Mooncatchers",
     "oscuro": "DiG",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "izquierda",
+    "desde": 26
   },
   "open_oregon_colorado": {
     "title": "Oregon vs. Colorado",
     "claro": "Oregon",
     "oscuro": "Colorado",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "derecha",
+    "desde": 27
   },
   "open_truck-stop_mooncatchers": {
     "title": "Truck Stop vs. Mooncatchers",
     "claro": "Mooncatchers",
     "oscuro": "Truck Stop",
-    "claro-marcador": "izquierda"
+    "claro-marcador": "izquierda",
+    "claro-ataca": "izquierda",
+    "desde": 54
   }
 }

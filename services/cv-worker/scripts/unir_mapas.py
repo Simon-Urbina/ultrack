@@ -51,7 +51,8 @@ cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
 device = "cuda" if torch.cuda.is_available() else "cpu"
 s = WORK_W / size[0]
 center = size * s / 2
-sift, feats, t0, idx = cv2.SIFT_create(nfeatures=1500), {}, time.perf_counter(), 0
+# Umbral bajo: en las tomas cerradas casi todo es pasto, y su textura es lo único que se repite de un momento a otro.
+sift, feats, t0, idx = cv2.SIFT_create(nfeatures=4000, contrastThreshold=0.015), {}, time.perf_counter(), 0
 for k in wanted:
     while idx < k and cap.grab():
         idx += 1
@@ -62,7 +63,10 @@ for k in wanted:
     gray = cv2.cvtColor(cv2.resize(frame, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
     points, desc = sift.detectAndCompute(gray, mask)
     if desc is not None and len(points) >= 50:
-        desc = torch.nn.functional.normalize(torch.tensor(desc, device=device), dim=1)
+        desc = torch.tensor(desc, device=device)
+        desc = (desc / desc.sum(dim=1, keepdim=True)).sqrt()  # RootSIFT: ya queda con norma 1
+        if device == "cuda":
+            desc = desc.half()  # la mitad de memoria: otro partido puede estar usando la GPU
         feats[k] = np.float32([p.pt for p in points]) - center.astype(np.float32), desc
 cap.release()
 print(f"{len(feats)} anclas leídas en {time.perf_counter() - t0:.0f} s", flush=True)

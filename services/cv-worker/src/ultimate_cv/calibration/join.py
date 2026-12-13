@@ -17,6 +17,7 @@ from ultimate_cv.calibration.camera import _ransac
 from ultimate_cv.calibration.refine import PAIR_POINTS, _apply, _solve, _split, to_rays
 
 MIN_RATIO = 0.3
+MAX_RATIO = 0.8      # qué tan por debajo del segundo mejor descriptor debe estar el mejor
 MIN_POINTS = 40
 LINKS = 8            # parejas más fuertes por vista: con todas el ajuste tarda mucho y no mejora
 MAX_VIEW_ERR = 3.0   # píxeles a WORK_W
@@ -30,8 +31,8 @@ Match = tuple[np.ndarray, np.ndarray, np.ndarray]  # puntos en a, puntos en b, h
 
 def match(a: View, b: View) -> Match | None:
     top = (a[1] @ b[1].T).topk(2, dim=1)
-    dist = (2 - 2 * top.values).clamp(min=0).sqrt()
-    good = (dist[:, 0] < 0.75 * dist[:, 1]).nonzero().ravel()
+    dist = (2 - 2 * top.values.float()).clamp(min=0).sqrt()
+    good = (dist[:, 0] < MAX_RATIO * dist[:, 1]).nonzero().ravel()
     if len(good) < MIN_POINTS:
         return None
     p, q = a[0][good.cpu().numpy()], b[0][top.indices[good, 0].cpu().numpy()]

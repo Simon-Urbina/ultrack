@@ -60,3 +60,23 @@ def test_iter_batches_keeps_real_frame_numbers_inside_a_range(tmp_path):
     got = [(start + k, round(float(f.mean()) / 8)) for start, fs in iter_batches(path, 4, 7, 18) for k, f in enumerate(fs)]
     assert got == [(i, i) for i in range(7, 18)]
     assert sum(len(fs) for _, fs in iter_batches(path, 4)) == 30
+
+
+def test_a_corrected_scoreboard_moves_or_removes_the_last_goal(monkeypatch):
+    from ultimate_cv import pipeline
+    from ultimate_cv.events.state_machine import GameEvent
+
+    calls = []
+    monkeypatch.setattr(pipeline.db, "fix_goal", lambda conn, match_id, *args: calls.append(args))
+    saved = [GameEvent("goal", "A", None, None, 100, 100), GameEvent("goal", "A", None, None, 200, 200)]
+    seen = GameEvent("goal", "B", 7, 8, 300, 310)
+    pending = [GameEvent("pass", "B", 7, 8, 250, 260), seen]
+
+    pipeline.fix_goal(None, 1, saved, pending, "A", "B")  # ya guardado: se cambia en la base
+    assert calls == [(200, "A", "B")] and saved[1].team == "B"
+    pipeline.fix_goal(None, 1, saved, pending, "B", None)  # visto y sin guardar: queda como pase
+    assert len(calls) == 1 and seen.event_type == "pass" and seen in pending
+    pipeline.fix_goal(None, 1, saved, pending, "B", None)  # solo del marcador, guardado: se borra
+    assert calls[-1] == (200, "B", None) and saved == [GameEvent("goal", "A", None, None, 100, 100)]
+    pipeline.fix_goal(None, 1, [], [], "A", None)  # no hay gol que corregir
+    assert len(calls) == 2

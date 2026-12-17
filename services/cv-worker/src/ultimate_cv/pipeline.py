@@ -17,7 +17,8 @@ from ultimate_cv.config import FIELDS, Field, settings
 from ultimate_cv.db import connection as db
 from ultimate_cv.detectors.yolo import DISC_CLASSES, PERSON_CLASS, Detections, YoloDetector
 from ultimate_cv.events.calls import CallTracker, read_call
-from ultimate_cv.events.scoreboard import Score, ScoreTracker, find_reader, read_receiver
+from ultimate_cv.events.scoreboard import (GAME_TO, HALF_CAP_SEC, Score, ScoreTracker, corrected_goal, find_reader,
+                                           read_game_to, read_receiver, winning_point)
 from ultimate_cv.events.scoreboard import read_score as read_ultiworld
 from ultimate_cv.events.state_machine import GameEvent, PossessionStateMachine
 from ultimate_cv.tracking.teams import TeamClassifier, torso_color
@@ -94,6 +95,23 @@ def scoring_team(change: tuple[Score | None, Score], light_score: Literal["left"
     return "A" if (now.left > before.left) == (light_score == "left") else "B"
 
 
+def fix_goal(conn, match_id: int, saved: list[GameEvent], pending: list[GameEvent], loser: str, winner: str | None) -> None:
+    """El marcador corrigió un punto: el último gol de loser pasa a winner, o deja de ser gol (pase si lo hubo, nada si no)."""
+    goal = next((e for e in reversed(saved + pending) if e.event_type == "goal" and e.team == loser), None)
+    if goal is None:
+        return
+    if not any(e is goal for e in pending):
+        db.fix_goal(conn, match_id, goal.start_frame, loser, winner)
+    if winner:
+        goal.team = winner
+        return
+    saved[:] = [e for e in saved if e is not goal]
+    if goal.thrower_track_id is not None:
+        goal.event_type = "pass"
+    else:
+        pending[:] = [e for e in pending if e is not goal]
+
+
 def process_video(video_path: str, title: str, projector: FieldProjector,
                   light_team: str | None = None, dark_team: str | None = None,
                   light_attacks: Literal["left", "right"] | None = None,
@@ -114,15 +132,19 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
     tracker = PlayerTracker(fps)
     teams = fit_teams(video_path, detector.detect_batch, projector, first, last)
     sm = PossessionStateMachine(fps=fps, attack_direction=ATTACK[light_attacks], field_size=projector.size)
-    read_score = find_reader(video_path) if light_attacks or light_score else lambda frame: None
-    scoreboard, score_step = ScoreTracker(fps), max(1, round(SCORE_EVERY_SEC * fps))
+    read_score, shows_period = find_reader(video_path) if light_attacks or light_score else (lambda frame: None, True)
+    # shortcut: el límite del medio tiempo se cuenta en tiempo de video desde start_sec; falla si la transmisión se salta minutos.
+    scoreboard = ScoreTracker(fps, None if shows_period else first + round(HALF_CAP_SEC * fps))
+    score_step = max(1, round(SCORE_EVERY_SEC * fps))
+    quarters = shows_period and read_score is not read_ultiworld  # la UFA juega por reloj: no hay punto que gane
+    game_to = None if quarters else GAME_TO
     calls, receiver = CallTracker(fps), None
     sides = [(first, light_attacks)] if light_attacks else []
 
     with db.connect() as conn:
         match_id = db.create_match(conn, title, video_path, fps, to_json(projector.fixed) if projector.fixed is not None else None,
                                    light_team, dark_team, projector.field_type)
-        buffer, events = [], []
+        buffer, events, saved_goals, fidx = [], [], [], first
         try:
             for start, frames in iter_batches(video_path, settings.batch_size, first, last):
                 for offset, (frame, det) in enumerate(zip(frames, detector.detect_batch(frames))):
@@ -131,10 +153,13 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                         tracker.reset()
                         sm.reset()
                     if fidx % score_step == 0:
-                        reading = scoreboard.known_half(read_score(frame))
+                        raw = read_score(frame)
+                        reading = scoreboard.known_half(raw)
                         if change := scoreboard.update(fidx, reading):
                             direction = {t: -d if scoreboard.flipped else d for t, d in ATTACK[light_attacks].items()}
                             events.extend(sm.score_changed(fidx, scoring_team(change, light_score), direction))
+                            if fix := corrected_goal(change, light_score):
+                                fix_goal(conn, match_id, saved_goals, events, *fix)
                         elif reading and reading == scoreboard.score:
                             sm.score_unchanged(fidx)
                         at_start = scoreboard.score is None and reading and reading.total == 0
@@ -143,6 +168,9 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                             if side and side != receiver:
                                 receiver = side
                                 sm.receiving("A" if side == light_score else "B")
+                        if raw and raw.half == 0 and read_score is read_ultiworld and reading:
+                            target = read_game_to(frame)
+                            game_to = target if target and target > max(reading[:2]) else game_to
                         if call := calls.update(fidx, read_call(frame)):
                             events.append(GameEvent(call, None, None, None, fidx, fidx))
                     if sides and sm.attack_direction != ATTACK[sides[-1][1]]:  # lo cambia el marcador o un gol visto
@@ -179,7 +207,10 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                     buffer = []
                     if not sm.awaiting_score:
                         db.insert_events(conn, match_id, events)
+                        saved_goals += [e for e in events if e.event_type == "goal"]
                         events = []
+            if not sm.awaiting_score and (team := winning_point(scoreboard.score, game_to, light_score)):
+                events.append(GameEvent("goal", team, None, None, fidx, fidx))
             db.copy_tracking_frames(conn, match_id, buffer)
             db.insert_events(conn, match_id, events)
             if sides:

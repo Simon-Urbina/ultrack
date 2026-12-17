@@ -1,11 +1,13 @@
 """Encuentra y lee el marcador de una transmisión sin conocer su diseño.
 
 Los puntos son los dos números que están siempre en el mismo sitio y suben de uno en uno durante el partido;
-el reloj cambia a cada rato y el puesto o el dorsal no cambian. Los dígitos se comparan con las formas de más de 300
+el reloj cambia a cada rato y el puesto o el dorsal no cambian. La parte, si se ve (1st a 4th en la UFA), es un número
+más chico cerca de los puntos que va de 1 a 4 sin bajar nunca. Los dígitos se comparan con las formas de más de 300
 tipografías (digit_shapes.npz).
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
@@ -19,6 +21,7 @@ MIN_HEIGHT, MAX_HEIGHT = 16, 70       # de los dígitos, en px de un video de 10
 LEVELS = range(60, 221, 32)           # umbrales de gris: cada diseño tiene su contraste
 MAX_POINTS = 40
 MIN_SEEN = 0.25                       # fracción de las muestras donde debe verse el marcador
+PERIOD_NEAR = 12                      # la parte está a menos de tantos altos de los puntos
 
 _data = np.load(Path(__file__).with_name("digit_shapes.npz"))
 _SHAPES = np.unpackbits(_data["shapes"], axis=1).astype(np.float32)
@@ -37,11 +40,14 @@ class ScoreSlots(NamedTuple):
     """Dónde están los puntos de cada equipo: primero el de la izquierda, o el de arriba."""
     first: tuple[float, int, int]  # centro x, y, alto
     second: tuple[float, int, int]
+    period: tuple[float, int, int] | None = None  # la parte o el cuarto, si el marcador la muestra
 
-    def read(self, frame: np.ndarray) -> tuple[int, int] | None:
+    def read(self, frame: np.ndarray) -> tuple[int, int, int] | None:
+        """Puntos de cada uno y parte; la parte es 0 si no se ve."""
         gray = _gray_1080(frame)
-        a, b = (_read_slot(gray, s) for s in self)
-        return None if a is None or b is None else (a, b)
+        a, b = (_read_slot(gray, s) for s in (self.first, self.second))
+        period = self.period and _read_slot(gray, self.period)
+        return None if a is None or b is None else (a, b, period if period in (1, 2, 3, 4) else 0)
 
 
 def read_numbers(gray: np.ndarray) -> list[Number]:
@@ -118,7 +124,22 @@ def locate_score(frames: Iterable[np.ndarray]) -> ScoreSlots | None:
             if abs(a["h"] - b["h"]) <= 4 and (same_row or same_column) and seen > best_seen:
                 first, second = sorted((a, b), key=lambda p: p["cx"] if same_row else p["y"])
                 best, best_seen = ScoreSlots(*((p["cx"], p["y"], p["h"]) for p in (first, second))), seen
+    if best is None:
+        return None
+    cx, y, h = best.second
+    periods = [p for p in places if len(p["read"]) >= MIN_SEEN * n and (p["cx"], p["y"], p["h"]) not in best
+               and math.dist((p["cx"], p["y"]), (cx, y)) <= PERIOD_NEAR * h and _counts_periods(list(p["read"].values()))]
+    if periods:
+        p = max(periods, key=lambda p: len(p["read"]))
+        best = best._replace(period=(p["cx"], p["y"], p["h"]))
     return best
+
+
+def _counts_periods(values: list[int]) -> bool:
+    """De 1 a 4, sin bajar salvo alguna lectura suelta, y cambia al menos una vez."""
+    ok = np.isin(values, (1, 2, 3, 4))
+    steps = np.diff(np.array(values)[ok])
+    return ok.mean() >= 0.9 and len(set(np.array(values)[ok])) >= 2 and np.mean(steps >= 0) >= 0.95
 
 
 def _counts_points(values: list[int]) -> bool:

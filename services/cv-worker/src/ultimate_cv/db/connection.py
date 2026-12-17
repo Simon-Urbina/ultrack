@@ -55,6 +55,18 @@ def insert_events(conn: psycopg.Connection, match_id: int, events) -> None:
     conn.commit()
 
 
+def fix_goal(conn: psycopg.Connection, match_id: int, start_frame: int, team: str, new_team: str | None) -> None:
+    """Pasa a new_team el gol guardado, o lo quita si es None: queda como pase si alguien lo lanzó."""
+    where = "match_id = %s AND event_type = 'goal' AND start_frame = %s AND team = %s"
+    if new_team:
+        conn.execute(f"UPDATE game_events SET team = %s WHERE {where}", (new_team, match_id, start_frame, team))
+    else:
+        conn.execute(f"UPDATE game_events SET event_type = 'pass' WHERE {where} AND thrower_track_id IS NOT NULL",
+                     (match_id, start_frame, team))
+        conn.execute(f"DELETE FROM game_events WHERE {where}", (match_id, start_frame, team))
+    conn.commit()
+
+
 def set_sides(conn: psycopg.Connection, match_id: int, sides: list[tuple[int, str]]) -> None:
     conn.execute("UPDATE matches SET sides = %s WHERE id = %s", (json.dumps(sides), match_id))
     conn.commit()

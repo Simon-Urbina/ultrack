@@ -58,11 +58,16 @@ def main() -> None:
     ap.add_argument("--imgsz", type=int, default=1280)
     ap.add_argument("--lote", type=int, default=4)
     ap.add_argument("--nombre", default="v1")
+    ap.add_argument("--seguir", action="store_true", help="retoma un entrenamiento cortado desde su last.pt")
     args = ap.parse_args()
-    print("Frames:", build())
-    model = YOLO(str(REPO_ROOT / "weights" / "yolo26s.pt"))
-    model.train(data=str(OUT / "data.yaml"), epochs=args.epocas, imgsz=args.imgsz, batch=args.lote,
-                project=str(OUT / "runs"), name=args.nombre, exist_ok=True, workers=2, patience=20, close_mosaic=10)
+    last = OUT / "runs" / args.nombre / "weights" / "last.pt"
+    if args.seguir:
+        YOLO(str(last)).train(resume=True)
+    else:
+        print("Frames:", build())
+        YOLO(str(REPO_ROOT / "weights" / "yolo26s.pt")).train(data=str(OUT / "data.yaml"), epochs=args.epocas, imgsz=args.imgsz, batch=args.lote,
+                                                             project=str(OUT / "runs"), name=args.nombre, exist_ok=True,
+                                                             workers=2, patience=20, close_mosaic=10)
     metrics = YOLO(str(OUT / "runs" / args.nombre / "weights" / "best.pt")).val(data=str(OUT / "data.yaml"),
                                                                              imgsz=args.imgsz, batch=args.lote)
     for i, name in metrics.names.items():

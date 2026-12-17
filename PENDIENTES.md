@@ -2,7 +2,7 @@
 
 Registro de avance por fases. El número de cada fase encabeza sus commits: `06 - Descripción`.
 
-**Ahora:** fase 09, eventos. El primer partido completo ya está en el dashboard. La fase 06 está en pausa: falta marcar el disco en 500 frames, y sin eso los pases y turnovers no son confiables.
+**Ahora:** fase 09, eventos. El primer partido completo ya está en el dashboard. La fase 06 sigue: el disco ya está marcado en 2.560 frames y se entrena la primera versión del detector (`entrenar_detector.py`).
 
 | Fase | Tema | Estado |
 |---|---|---|
@@ -60,7 +60,7 @@ El modelo genérico ve bien a las personas, pero no distingue jugadores de públ
 - [x] Extraer 2.560 frames variados de los 16 partidos de entrenamiento
 - [x] Preetiquetar a los jugadores de forma automática
 - [x] Herramienta para marcar el disco con un clic
-- [ ] **Simón:** marcar el disco en los primeros 500 frames
+- [x] **Simón:** marcar el disco en los 2.560 frames (1.573 con disco, 941 sin disco visible, 46 saltados)
 - [ ] Entrenar la primera versión y medirla
 - [ ] Usarla para etiquetar el resto, corregir los fallos y reentrenar
 - [ ] Medir la versión final en los 3 partidos de prueba

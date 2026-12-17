@@ -346,6 +346,7 @@ Se ejecutan desde la raíz con `uv run python services/cv-worker/scripts/<script
 | `limpiar_videos.py [--solo nombre] [--analizar]` | Recorta las transmisiones a toma general. Reanudable |
 | `preparar_dataset.py [--por-partido 160]` | Extrae frames de los partidos de entrenamiento y preetiqueta a las personas. Reanudable |
 | `marcar_disco.py [--meta 500]` | Ventana para marcar el disco con un clic. Guarda en cada paso |
+| `entrenar_detector.py [--epocas 60] [--imgsz 1280] [--lote 4]` | Entrena el detector propio (persona y disco) con las marcas de `marcar_disco.py`. Deja los pesos en `data/entreno/runs/` |
 | `calibrate.py video.mp4 [--frame N]` | Marca las 4 esquinas y guarda `<video>.homography.json` |
 | `seguir_camara.py video.mp4` | Sigue la cámara en todo el video. Paso previo a `calibrar_movil.py` |
 | `unir_mapas.py video.mp4` | Junta en uno los mapas que dejó `seguir_camara.py`, para calibrar la cancha una sola vez. Conserva el seguimiento original en `<video>.camara_separada.npz`. Si unidos cubren menos que el mapa más grande, no cambia nada |

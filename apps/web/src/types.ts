@@ -63,7 +63,7 @@ export interface MatchData {
   /** Tamaño en píxeles del video al que corresponde la homografía (solo demo; en real sale del <video>). */
   frameSize: { w: number; h: number } | null;
   videoUrl: string | null;
-  field: "wfdf" | "ufa";
+  field: "wfdf" | "ufa" | "futbol";
   /** Hacia dónde ataca el equipo A desde cada frame; null si no se sabe. */
   sides: [frame: number, side: "left" | "right"][] | null;
   frames: TrackingFrame[];

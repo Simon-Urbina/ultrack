@@ -5,6 +5,7 @@ export const ENDZONE = 18;
 export const FIELDS = {
   wfdf: { length: FIELD_L, width: FIELD_W, endzone: ENDZONE },
   ufa: { length: 109.73, width: 48.77, endzone: 18.29 },
+  futbol: { length: 111.25, width: 45.72, endzone: 16.46 },
 };
 export const HUCK_MIN_M = 25;
 

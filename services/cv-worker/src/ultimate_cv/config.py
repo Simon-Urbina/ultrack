@@ -20,7 +20,9 @@ class Field(NamedTuple):
 
 
 # La de la UFA mide 120 x 53 1/3 yardas, con endzones de 20 (reglamento 2025, 2.1.1).
-FIELDS = {"wfdf": Field(FIELD_LENGTH_M, FIELD_WIDTH_M, ENDZONE_DEPTH_M), "ufa": Field(109.73, 48.77, 18.29)}
+FIELDS = {"wfdf": Field(FIELD_LENGTH_M, FIELD_WIDTH_M, ENDZONE_DEPTH_M), "ufa": Field(109.73, 48.77, 18.29),
+          # Cancha de fútbol de Empire vs. Breeze: endzones hasta la línea del área (18 yd), largo medido con la cámara.
+          "futbol": Field(111.25, 45.72, 16.46)}
 
 
 class Settings(BaseSettings):

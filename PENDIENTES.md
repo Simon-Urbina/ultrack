@@ -89,9 +89,10 @@ En los 19 partidos la cámara panea y hace zoom, y casi nunca se ve la cancha en
 - [x] Un solo comando para que los demás partidos pasen por los mismos pasos (`procesar_partidos.py`)
 - [x] Segundo partido completo: British Columbia vs. Vermont, en 46 min. Sus 20 goles coinciden con los del marcador
 - [x] Unir en un solo mapa los trozos en que queda la cámara de un partido largo (`unir_mapas.py`)
-- [ ] Seguir la cámara en los otros 17 partidos
-- [ ] Calibrar la cancha y anotar hacia dónde ataca cada equipo en esos 17 partidos
-- [ ] Procesarlos y comparar sus goles con el marcador
+- [x] Seguir la cámara en los otros 17 partidos
+- [x] Calibrar la cancha y anotar hacia dónde ataca cada equipo en 16 de ellos. Bogotá vs. Valle (Interligas) queda fuera por decisión de Simón: no se pudo unir su cámara y las líneas casi no se ven
+- [x] Procesarlos: 18 de 19 partidos en el dashboard
+- [ ] Comparar sus goles con el marcador. Se procesaron antes de leer el punto final y las correcciones del marcador: en varios falta el punto que gana el partido (por ejemplo 14-6 en partidos a 15)
 - [ ] Sumar el punto que gana el partido cuando la transmisión termina sin ponerlo en el marcador
 - [ ] Excluir a entrenadores y consejeros que pasan por delante de la cámara
 - [x] Probar 62 s reales de punta a punta, hasta el dashboard

@@ -129,6 +129,16 @@ def test_a_point_for_the_other_team_replaces_the_goal():
     assert goal.event_type == "pass" and (real.event_type, real.team) == ("goal", "B")
 
 
+
+def test_a_seen_goal_the_scoreboard_adds_much_later_is_another_point():
+    sm = PossessionStateMachine(fps=10)
+    sm.score_changed(0, None, {"A": 1, "B": -1})
+    _hold(sm, 10, (50, 18), [{"id": 1, "team": "A", "x": 50, "y": 18}])
+    (seen,) = _hold(sm, 30, (90, 18), [{"id": 2, "team": "A", "x": 90, "y": 18}])
+    (real,) = sm.score_changed(2000, "A", {"A": -1, "B": 1})  # sin marcador a la vista en medio (repetición, corte)
+    assert seen.event_type == "pass" and (real.event_type, real.team, real.start_frame) == ("goal", "A", 2000)
+
+
 def test_the_arrow_opens_the_game_with_a_pull():
     sm = PossessionStateMachine(fps=10)
     sm.receiving("B")

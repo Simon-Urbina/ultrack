@@ -79,7 +79,8 @@ class PossessionStateMachine:
         self._has_scoreboard = True
         self.attack_direction = attack_direction
         goal, self._unconfirmed = self._unconfirmed, None
-        if goal and scorer and goal.team != scorer:  # el punto fue del otro equipo
+        late = goal and frame_idx - goal.end_frame > GOAL_TO_SCORE_SEC * self.fps  # el marcador no se vio: este punto es otro
+        if goal and (late or scorer and goal.team != scorer):  # o el punto fue del otro equipo
             goal.event_type, self._last_goal = "pass", None
         if scorer is None or (self._last_goal is not None and frame_idx - self._last_goal <= GOAL_TO_SCORE_SEC * self.fps):
             return []

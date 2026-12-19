@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash-lite"
 
-    detector_weights: str = "weights/yolo26s.pt"
+    detector_weights: str = "weights/ultrack_v1.pt"  # entrenado con las marcas de Simón: scripts/entrenar_detector.py
     pose_weights: str = "weights/yolo26s-pose.pt"
     infer_width: int = 1280
     batch_size: int = 4

@@ -366,7 +366,7 @@ Copia `.env.example` a `.env`. Nunca subas `.env`.
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Modelo principal |
 | `GEMINI_API_KEY` | vacío | Respaldo opcional |
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Modelo de respaldo |
-| `DETECTOR_WEIGHTS` | `weights/yolo26s.pt` | Pesos del detector, relativos a `services/cv-worker` |
+| `DETECTOR_WEIGHTS` | `weights/ultrack_v1.pt` | Pesos del detector, relativos a `services/cv-worker`. Es `yolo26s.pt` reentrenado con `scripts/entrenar_detector.py`; con `weights/yolo26s.pt` vuelve al de COCO |
 | `POSE_WEIGHTS` | `weights/yolo26s-pose.pt` | Reservado para la fase de pose |
 | `INFER_WIDTH` | `1280` | Tamaño de inferencia |
 | `BATCH_SIZE` | `4` | Frames por lote |

@@ -7,7 +7,7 @@ import numpy as np
 
 from ultimate_cv.config import settings
 
-# Clases COCO de los pesos preentrenados: 0 = person, 29 = frisbee. La 32 (sports ball) se descartó:
+# Clases COCO (los pesos propios se traducen a ellas): 0 = person, 29 = frisbee. La 32 (sports ball) se descartó:
 # en nuestros partidos marca sobre todo conos y balones del fondo.
 PERSON_CLASS = 0
 DISC_CLASSES = (29,)
@@ -26,6 +26,8 @@ class YoloDetector:
 
         self.model = YOLO(str(settings.weights_path(weights or settings.detector_weights)))
         self.conf = conf
+        # Los pesos propios (persona=0, disco=1) pasan el disco al 29 de COCO para que el resto del código no cambie.
+        self.ids = np.array([29 if n == "disco" else i for i, n in sorted(self.model.names.items())])
 
     def detect_batch(self, frames: list[np.ndarray]) -> list[Detections]:
         results = self.model.predict(
@@ -43,7 +45,7 @@ class YoloDetector:
                 Detections(
                     xyxy=b.xyxy.cpu().numpy(),
                     confidence=b.conf.cpu().numpy(),
-                    class_id=b.cls.cpu().numpy().astype(int),
+                    class_id=self.ids[b.cls.cpu().numpy().astype(int)],
                 )
             )
         return out

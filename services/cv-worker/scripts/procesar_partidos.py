@@ -63,6 +63,7 @@ def main() -> None:
     ap.add_argument("--solo", default="", help="parte del nombre del video")
     ap.add_argument("--camara", action="store_true", help="solo la cámara, sin procesar")
     ap.add_argument("--estado", action="store_true", help="muestra qué le falta a cada partido y termina")
+    ap.add_argument("--rehacer", action="store_true", help="vuelve a procesar los que ya están en la base, sin rehacer su cámara")
     args = ap.parse_args()
 
     todo, done = videos(args.solo), processed()
@@ -77,6 +78,9 @@ def main() -> None:
             if pending_step(v, done) == "camara":
                 pool.submit(run, v, "camara", "seguir_camara.py")
     for v in todo:  # desde aquí, uno por uno: comparten la GPU
+        if args.rehacer:  # solo el proceso: cámara y cancha ya están (USA–Colombia es anterior a unir_mapas y no la tiene)
+            run(v, "proceso", "process_video.py", *(f"--{k}={x}" for k, x in MATCHES[v.stem].items()))
+            continue
         if pending_step(v, done) == "unir":
             run(v, "unir", "unir_mapas.py")
         if not args.camara and pending_step(v, done) == "proceso":

@@ -2,7 +2,7 @@
 
 Entrada por frame: posición del disco (m) y jugadores [{id, team, x, y}].
 Un jugador "tiene" el disco si está a menos de POSSESSION_RADIUS_M durante
-MIN_HOLD_FRAMES frames seguidos.
+MIN_HOLD_FRAMES frames seguidos (RIVAL_HOLD_SEC si es del equipo contrario).
 
 Tras un gol los equipos cambian de lado y saca (pull) el que anotó. Hasta que el rival tenga el disco no hay juego:
 lo que pase antes es gente llevándolo a la línea.
@@ -19,6 +19,9 @@ from ultimate_cv.config import FIELDS, Field
 
 POSSESSION_RADIUS_M = 1.5
 MIN_HOLD_FRAMES = 3
+# El marcador defiende pegado al que lanza: el disco salta entre los dos. Un rival solo se queda con el disco si lo tiene
+# este tiempo seguido; quien intercepta o recoge del suelo lo sostiene más.
+RIVAL_HOLD_SEC = 1.0
 GOAL_TO_SCORE_SEC = 30.0  # el marcador tarda unos segundos en sumar el gol
 PULL_MIN_M = 25.0  # menos que esto es alguien pasándole el disco al rival con la mano
 
@@ -129,12 +132,13 @@ class PossessionStateMachine:
         pid, team = nearest["id"], nearest["team"]
         if self._holder and pid == self._holder.track_id:
             self._holder.pos, self._holder.last_frame = (nearest["x"], nearest["y"]), frame_idx
-            self._release = None
+            self._release = self._candidate = None  # "seguidos": si vuelve a quien lo tenía, el otro empieza de cero
             return events
 
         n = self._candidate[2] + 1 if self._candidate and self._candidate[0] == pid else 1
         self._candidate = (pid, team, n)
-        if n < MIN_HOLD_FRAMES:
+        rival = self._holder is not None and team != self._holder.team
+        if n < (max(MIN_HOLD_FRAMES, round(RIVAL_HOLD_SEC * self.fps)) if rival else MIN_HOLD_FRAMES):
             return events
 
         new = _Holder(pid, team, frame_idx, (nearest["x"], nearest["y"]), frame_idx)

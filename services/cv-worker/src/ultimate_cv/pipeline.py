@@ -66,6 +66,24 @@ def people_in_field(frame: np.ndarray, det: Detections, homography: np.ndarray,
     return pos[inside], np.array([torso_color(frame, b) for b in boxes[inside]]).reshape(-1, 3)
 
 
+def disc_ground(det: Detections, homography: np.ndarray) -> np.ndarray | None:
+    """Dónde está el disco sobre la cancha (m). Si está en la mano de alguien, en sus pies: el disco va a la altura de la mano
+    y, proyectado al suelo, cae varios metros detrás del jugador, lejos del radio de posesión."""
+    discs = np.isin(det.class_id, DISC_CLASSES)
+    if not discs.any():
+        return None
+    d = det.xyxy[discs][det.confidence[discs].argmax()]
+    cx, cy = (d[0] + d[2]) / 2, (d[1] + d[3]) / 2
+    b = det.xyxy[det.class_id == PERSON_CLASS]
+    w, h = b[:, 2] - b[:, 0], b[:, 3] - b[:, 1]
+    # El brazo estirado sale media caja hacia el lado; un lanzamiento por encima, un poco sobre la cabeza.
+    holding = (cx >= b[:, 0] - w / 2) & (cx <= b[:, 2] + w / 2) & (cy >= b[:, 1] - h / 5) & (cy <= b[:, 3])
+    if holding.any():
+        k = np.flatnonzero(holding)[np.abs((b[holding, 0] + b[holding, 2]) / 2 - cx).argmin()]
+        return project_points(homography, foot_points(b[k:k + 1]))[0]
+    return project_points(homography, np.array([[cx, cy]]))[0]
+
+
 def fit_teams(video_path: str, detect: Callable[[list[np.ndarray]], list[Detections]], projector: FieldProjector,
               first: int = 0, last: int | None = None) -> TeamClassifier:
     """Aprende los dos colores de camiseta antes de procesar, para saber los equipos desde el primer frame."""
@@ -186,14 +204,9 @@ def process_video(video_path: str, title: str, projector: FieldProjector,
                         if t and tracker.is_player(t)
                     ]
 
-                    disc_mask = np.isin(det.class_id, DISC_CLASSES)
                     disc = None
-                    if disc_mask.any():
-                        best = det.xyxy[disc_mask][det.confidence[disc_mask].argmax()]
-                        c = np.array([[(best[0] + best[2]) / 2, (best[1] + best[3]) / 2]])
-                        xy = project_points(homography, c)
-                        if near_field(xy, DISC_MARGIN_M, projector.size)[0]:
-                            disc = tuple(float(v) for v in xy[0])
+                    if (xy := disc_ground(det, homography)) is not None and near_field(xy[None], DISC_MARGIN_M, projector.size)[0]:
+                        disc = tuple(float(v) for v in xy)
 
                     events.extend(sm.update(fidx, disc, players))
                     for p in players:

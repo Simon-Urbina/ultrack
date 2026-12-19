@@ -1,4 +1,13 @@
+import pytest
+
+from ultimate_cv.events import state_machine
 from ultimate_cv.events.state_machine import MIN_HOLD_FRAMES, PossessionStateMachine
+
+
+@pytest.fixture(autouse=True)
+def _rival_like_teammate(monkeypatch):
+    """Las pruebas de siempre cambian de equipo en MIN_HOLD_FRAMES; la espera del rival tiene su propia prueba."""
+    monkeypatch.setattr(state_machine, "RIVAL_HOLD_SEC", 0)
 
 
 def _hold(sm, start, disc, players):
@@ -129,3 +138,14 @@ def test_the_arrow_opens_the_game_with_a_pull():
     # Con el disco ya en manos de quien recibe, la flecha llega tarde y no borra sus pases
     sm.receiving("B")
     assert [e.event_type for e in _hold(sm, 60, (70, 18), [{"id": 9, "team": "B", "x": 70, "y": 18}])] == ["pass"]
+
+
+def test_a_marker_touching_the_disc_is_not_a_turnover(monkeypatch):
+    monkeypatch.setattr(state_machine, "RIVAL_HOLD_SEC", 1.0)
+    sm = PossessionStateMachine(fps=30)
+    a1, b1 = {"id": 1, "team": "A", "x": 30, "y": 18}, {"id": 9, "team": "B", "x": 31, "y": 18}
+    assert _hold(sm, 0, (30, 18), [a1]) == []
+    flicker = [e for f in range(10, 40) for e in sm.update(f, (31, 18) if f % 10 < 5 else (30, 18), [a1, b1])]
+    assert flicker == [] and sm.holder_at(40) == 1
+    steal = [e for f in range(50, 80) for e in sm.update(f, (31, 18), [a1, b1])]
+    assert [e.event_type for e in steal] == ["turnover"] and steal[0].end_frame == 79

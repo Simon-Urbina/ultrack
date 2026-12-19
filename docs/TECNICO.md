@@ -195,7 +195,7 @@ En 8 minutos de Estados Unidos vs. Colombia, con pasto seco y líneas casi borra
 
 ### Eventos
 
-Un jugador tiene el disco si es el más cercano, a 1,5 m o menos, durante 3 frames seguidos. Cuando cambia el poseedor:
+Un jugador tiene el disco si es el más cercano, a 1,5 m o menos, durante 3 frames seguidos; si es del equipo rival, durante 1 s. Así el marcador, que defiende pegado al que lanza y a veces toca el disco en la imagen, no cuenta como turnover. Si el disco está dentro de la caja de una persona (o a media caja hacia el lado, el brazo estirado), se ubica en sus pies: a la altura de la mano, proyectado al suelo, caía a una mediana de 5,7 m del jugador más cercano y casi nunca había poseedor. Cuando cambia el poseedor:
 
 - mismo equipo → `pass`; si recibe en la endzone que ataca → `goal`
 - equipo contrario → `turnover`

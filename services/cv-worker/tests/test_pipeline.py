@@ -3,7 +3,7 @@ import numpy as np
 
 from ultimate_cv.calibration.projector import FieldProjector
 from ultimate_cv.detectors.yolo import Detections
-from ultimate_cv.pipeline import fit_teams, iter_batches, people_in_field
+from ultimate_cv.pipeline import disc_ground, fit_teams, iter_batches, people_in_field
 
 YELLOW, NAVY, RED = (0, 200, 230), (90, 30, 20), (0, 0, 220)  # BGR
 # 1 m = 10 px, con la cancha empezando en (100, 100)
@@ -80,3 +80,12 @@ def test_a_corrected_scoreboard_moves_or_removes_the_last_goal(monkeypatch):
     assert calls[-1] == (200, "B", None) and saved == [GameEvent("goal", "A", None, None, 100, 100)]
     pipeline.fix_goal(None, 1, [], [], "A", None)  # no hay gol que corregir
     assert len(calls) == 2
+
+
+def test_a_held_disc_sits_at_the_feet_of_whoever_holds_it():
+    person, disc = [100, 100, 140, 200], [148, 140, 156, 146]  # disco al lado de la mano, a media altura
+    det = Detections(np.array([person, disc], float), np.array([0.9, 0.6]), np.array([0, 29]))
+    assert np.allclose(disc_ground(det, np.eye(3)), [120, 200])
+    flying = Detections(np.array([person, [300, 50, 308, 56]], float), np.array([0.9, 0.6]), np.array([0, 29]))
+    assert np.allclose(disc_ground(flying, np.eye(3)), [304, 53])
+    assert disc_ground(Detections(np.array([person], float), np.array([0.9]), np.array([0])), np.eye(3)) is None

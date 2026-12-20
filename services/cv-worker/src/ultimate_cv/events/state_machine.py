@@ -138,7 +138,8 @@ class PossessionStateMachine:
 
         n = self._candidate[2] + 1 if self._candidate and self._candidate[0] == pid else 1
         self._candidate = (pid, team, n)
-        rival = self._holder is not None and team != self._holder.team
+        # Tras un gol nadie lo tiene, pero quien anotó todavía saca: un defensor que lo toca al pasar tampoco cuenta.
+        rival = team != self._holder.team if self._holder else self._pulling is not None and team != self._pulling
         if n < (max(MIN_HOLD_FRAMES, round(RIVAL_HOLD_SEC * self.fps)) if rival else MIN_HOLD_FRAMES):
             return events
 

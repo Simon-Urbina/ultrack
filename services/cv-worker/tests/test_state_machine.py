@@ -159,3 +159,16 @@ def test_a_marker_touching_the_disc_is_not_a_turnover(monkeypatch):
     assert flicker == [] and sm.holder_at(40) == 1
     steal = [e for f in range(50, 80) for e in sm.update(f, (31, 18), [a1, b1])]
     assert [e.event_type for e in steal] == ["turnover"] and steal[0].end_frame == 79
+
+
+def test_a_defender_touching_the_disc_after_a_goal_does_not_start_the_next_point(monkeypatch):
+    monkeypatch.setattr(state_machine, "RIVAL_HOLD_SEC", 1.0)
+    sm = PossessionStateMachine(fps=30, attack_direction={"A": 1, "B": -1})
+    a1, a2 = {"id": 1, "team": "A", "x": 70, "y": 18}, {"id": 2, "team": "A", "x": 90, "y": 18}
+    b1 = {"id": 9, "team": "B", "x": 91, "y": 18}
+    sm.score_changed(0, None, {"A": 1, "B": -1})  # con marcador: la dirección no cambia hasta que sume
+    _hold(sm, 0, (70, 18), [a1, a2])
+    assert [e.event_type for e in _hold(sm, 10, (90, 18), [a1, a2])] == ["goal"]
+    touches = [e for f in range(20, 30) for e in sm.update(f, (91, 18), [a2, b1])]  # el defensor lo roza
+    again = [e for f in range(30, 80) for e in sm.update(f, (70, 18) if f < 70 else (90, 18), [a1, a2, b1])]  # A lo lleva y vuelve a la endzone
+    assert touches == [] and "goal" not in [e.event_type for e in again]

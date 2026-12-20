@@ -68,6 +68,7 @@ class PossessionStateMachine:
     _pulling: str | None = None  # quien anotó y todavía no ha sacado
     _unconfirmed: GameEvent | None = None  # gol visto que el marcador todavía no suma
     _last_goal: int | None = None  # frame del último gol visto
+    _last_scorer: str | None = None
     _has_scoreboard: bool = False
 
     def reset(self) -> None:
@@ -138,8 +139,7 @@ class PossessionStateMachine:
 
         n = self._candidate[2] + 1 if self._candidate and self._candidate[0] == pid else 1
         self._candidate = (pid, team, n)
-        # Tras un gol nadie lo tiene, pero quien anotó todavía saca: un defensor que lo toca al pasar tampoco cuenta.
-        rival = team != self._holder.team if self._holder else self._pulling is not None and team != self._pulling
+        rival = self._holder is not None and team != self._holder.team
         if n < (max(MIN_HOLD_FRAMES, round(RIVAL_HOLD_SEC * self.fps)) if rival else MIN_HOLD_FRAMES):
             return events
 
@@ -151,7 +151,10 @@ class PossessionStateMachine:
                 pulled = self._holder.team == self._pulling and not same_team and math.dist(origin, new.pos) >= PULL_MIN_M
                 kind = "pull" if pulled else None
             elif same_team:
-                kind = "goal" if self._in_attacking_endzone(team, new.pos[0]) else "pass"
+                # Segundos después de un gol no hay otro: es el disco que sigue en la endzone tras un roce del rival.
+                recent = (self._last_goal is not None and team == self._last_scorer
+                          and frame_idx - self._last_goal <= GOAL_TO_SCORE_SEC * self.fps)
+                kind = "goal" if self._in_attacking_endzone(team, new.pos[0]) and not recent else "pass"
             else:
                 kind = "turnover"
             if kind:
@@ -171,7 +174,7 @@ class PossessionStateMachine:
                     )
                 )
             if kind == "goal":
-                self._pulling, self._last_goal = team, frame_idx
+                self._pulling, self._last_goal, self._last_scorer = team, frame_idx, team
                 if self._has_scoreboard:
                     self._unconfirmed = events[-1]
                 else:
